@@ -169,7 +169,19 @@ export const documentTemplateSchema = z.object({
   footerNote: optionalText(2000),
   footerLayout: z.enum(['side', 'bottom', 'band']).default('side'),
   showClassicPaper: boolFlag.default(false),
-  paperStyle: z.enum(['merchant', 'trade']).default('merchant'),
+  paperStyle: z
+    .enum([
+      'merchant',
+      'trade',
+      'light',
+      'boxed',
+      'bold',
+      'striped',
+      'bubble',
+      'wave',
+      'folder',
+    ])
+    .default('merchant'),
   banks: z.array(bankLine).max(6).default([]),
 })
 

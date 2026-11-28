@@ -30,6 +30,7 @@ import { postJournal } from '@/server/accounting/posting'
 import type { DraftLine } from '@/server/accounting/posting'
 import { requestMeta, writeAudit } from '@/server/audit'
 import type { OrgContext } from '@/server/auth/context'
+import { assertStoreAllowed, assertStoreVisible } from '@/server/auth/store-scope'
 import { db, type Tx } from '@/server/db'
 import type { StockAlertSummary } from '@/lib/stock-alert'
 import {
@@ -815,6 +816,9 @@ async function postStoreTransferInTx(
     })
   }
 
+  assertStoreAllowed(ctx, input.fromStoreId)
+  assertStoreAllowed(ctx, input.toStoreId)
+
   const [fromStore, toStore, item, shelf] = await Promise.all([
     tx.store.findFirst({
       where: { id: input.fromStoreId, orgId: ctx.orgId, isActive: true },
@@ -1065,6 +1069,7 @@ export async function createStoreTicket(ctx: OrgContext, input: StoreTicketInput
 
 /** Recent tickets that left this store — for the store dashboard. */
 export async function ticketsForStore(ctx: OrgContext, storeId: string, limit = 20) {
+  assertStoreVisible(ctx, storeId)
   const rows = await db.storeTicket.findMany({
     where: { orgId: ctx.orgId, storeId, status: 'POSTED' },
     select: {
@@ -1138,6 +1143,7 @@ export type KeeperPickJob = {
  * still need preparing / handing to the customer from this shelf.
  */
 export async function pendingSalePicks(ctx: OrgContext, storeId: string): Promise<KeeperPickJob[]> {
+  assertStoreVisible(ctx, storeId)
   const rows = await db.storeTicket.findMany({
     where: {
       orgId: ctx.orgId,

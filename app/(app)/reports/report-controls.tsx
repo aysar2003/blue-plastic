@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { DownloadIcon, FileDownIcon, Loader2Icon, PrinterIcon } from 'lucide-react'
+import { DownloadIcon, Loader2Icon, PrinterIcon } from 'lucide-react'
 
 import { MemorizeReportButton } from '@/components/reports/memorize-report-button'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -284,14 +284,6 @@ export function ReportControls({
 
       <Button type="button" variant="ghost" onClick={savePdf} title="Print or Save as PDF">
         <PrinterIcon /> Print
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={savePdf}
-        title="Opens print — choose Save as PDF"
-      >
-        <FileDownIcon /> PDF
       </Button>
 
       <MemorizeReportButton title={memorizeTitle} />

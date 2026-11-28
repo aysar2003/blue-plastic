@@ -48,10 +48,23 @@ async function sessionUserFromId(userId: string) {
   const membership = user.memberships.find((row) => row.orgId === homeId)
   if (!membership) return null
 
-  await db.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date(), lastSeenAt: new Date() },
-  })
+  // Presence fields must not block sign-in if the client/DB is mid-migrate.
+  try {
+    await db.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date(), lastSeenAt: new Date() },
+    })
+  } catch (error) {
+    console.error('[auth] lastLoginAt/lastSeenAt update failed', error)
+    try {
+      await db.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      })
+    } catch (fallbackError) {
+      console.error('[auth] lastLoginAt update failed', fallbackError)
+    }
+  }
   await recordEvent({
     orgId: membership.orgId,
     actorId: user.id,
@@ -168,10 +181,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const membership = user.memberships.find((row) => row.orgId === homeId)
         if (!membership) return null
 
-        await db.user.update({
-          where: { id: user.id },
-          data: { lastLoginAt: new Date(), lastSeenAt: new Date() },
-        })
+        try {
+          await db.user.update({
+            where: { id: user.id },
+            data: { lastLoginAt: new Date(), lastSeenAt: new Date() },
+          })
+        } catch (error) {
+          console.error('[auth] lastLoginAt/lastSeenAt update failed', error)
+          try {
+            await db.user.update({
+              where: { id: user.id },
+              data: { lastLoginAt: new Date() },
+            })
+          } catch (fallbackError) {
+            console.error('[auth] lastLoginAt update failed', fallbackError)
+          }
+        }
         await recordEvent({
           orgId: membership.orgId,
           actorId: user.id,

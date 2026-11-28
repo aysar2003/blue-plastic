@@ -23,7 +23,13 @@ export { PERMISSION_GROUPS } from '@/lib/permissions-catalog'
 
 const ALL = PERMISSIONS
 
-const READ_ONLY = ALL.filter((p) => p.endsWith(':read')) as Permission[]
+/**
+ * Every `*:read` except people admin. Company users / Manage stay Owner & Admin
+ * only (see ADMIN + OWNER). Work roles inherit this set without `user:read`.
+ */
+const READ_ONLY = ALL.filter(
+  (p) => p.endsWith(':read') && p !== 'user:read',
+) as Permission[]
 
 /**
  * SALES can raise invoices and take payments but cannot touch the chart of
@@ -488,6 +494,7 @@ const ADMIN: Permission[] = [
   ...ACCOUNTANT,
   'period:reopen',
   'org:update',
+  'user:read',
   'user:invite',
   'user:update',
   'user:remove',

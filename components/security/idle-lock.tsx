@@ -8,6 +8,7 @@ import { signOutWithHistory } from '@/app/(app)/auth/actions'
 import { unlockIdleScreen } from '@/app/(app)/security/unlock-actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { LockLogoMark, LockScreenChrome, lockExitClass, lockTileClass } from '@/components/security/lock-screen-chrome'
 import {
   DEFAULT_IDLE_LOCK_SECONDS,
   DEFAULT_SESSION_MAX_HOURS,
@@ -17,6 +18,7 @@ import {
 } from '@/lib/desk-security'
 import { DESK_PIN_LENGTHS, isDeskPin, normalizeDeskPin } from '@/lib/desk-unlock'
 import { fullScreenOverlayZIndex } from '@/lib/dialog-stack'
+import { orgLogoUrl } from '@/lib/org-brand'
 import { cn } from '@/lib/utils'
 
 /** @deprecated Prefer idleLockSeconds from org settings. Kept for tests. */
@@ -82,6 +84,8 @@ export function IdleLock({
   orgName,
   userLabel,
   hasDeskPin = false,
+  hasLogo = false,
+  logoVersion = null,
   idleLockSeconds = DEFAULT_IDLE_LOCK_SECONDS,
   sessionMaxHours = DEFAULT_SESSION_MAX_HOURS,
   loginAt = null,
@@ -91,11 +95,14 @@ export function IdleLock({
   userLabel: string
   /** True when this user set a desk unlock PIN in Profile. */
   hasDeskPin?: boolean
+  hasLogo?: boolean
+  logoVersion?: Date | string | number | null
   idleLockSeconds?: number
   sessionMaxHours?: number
   /** Epoch ms when this login started. */
   loginAt?: number | null
 }) {
+  const logoSrc = orgLogoUrl(hasLogo, logoVersion)
   const router = useRouter()
   const idleMs = clampIdleLockSeconds(idleLockSeconds) * 1000
   const sessionMs = clampSessionMaxHours(sessionMaxHours) * 60 * 60 * 1000
@@ -107,6 +114,7 @@ export function IdleLock({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const [signingOut, setSigningOut] = useState(false)
+  const [prompting, setPrompting] = useState(false)
   const timerRef = useRef<number | null>(null)
   const lockedRef = useRef(false)
 
@@ -116,6 +124,7 @@ export function IdleLock({
     setLocked(true)
     setSecret('')
     setError(null)
+    setPrompting(false)
     setMethod(hasDeskPin ? 'pin' : 'password')
   }, [hasDeskPin])
 
@@ -196,9 +205,11 @@ export function IdleLock({
   }, [loginAt, sessionMs, signOut])
 
   function unlock() {
+    const value = method === 'pin' ? normalizeDeskPin(secret) : secret
+    const ready = method === 'pin' ? isDeskPin(value) : Boolean(secret.trim())
+    if (!ready) return
     setError(null)
     startTransition(async () => {
-      const value = method === 'pin' ? normalizeDeskPin(secret) : secret
       const result = await unlockIdleScreen({ method, secret: value })
       if (!result.ok) {
         setError(result.error)
@@ -215,120 +226,110 @@ export function IdleLock({
 
   if (!locked) return null
 
-  const canSubmit =
-    method === 'pin' ? isDeskPin(normalizeDeskPin(secret)) : Boolean(secret.trim())
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="idle-lock-title"
-      className="fixed inset-0 flex flex-col items-center justify-center bg-background/95 px-4 backdrop-blur-sm"
-      style={{ zIndex: fullScreenOverlayZIndex(90) }}
+    <LockScreenChrome
+      orgName={orgName}
+      zIndex={fullScreenOverlayZIndex(90)}
+      labelledBy="idle-lock-title"
+      corner={<LockLogoMark logoSrc={logoSrc} />}
       onKeyDown={(event) => {
         // Escape must not dismiss without a password.
         if (event.key === 'Escape') event.preventDefault()
       }}
+      footer={
+        <button
+          type="button"
+          disabled={pending || signingOut}
+          onClick={signOut}
+          className={cn(lockExitClass, 'inline-flex items-center gap-2 disabled:opacity-50')}
+        >
+          {signingOut ? <Loader2Icon className="size-4 animate-spin" /> : null}
+          Sign out
+        </button>
+      }
     >
-      <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-lg">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-md bg-muted">
-            <LockIcon className="size-5 text-foreground" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {orgName}
-            </p>
-            <h2 id="idle-lock-title" className="text-base font-semibold text-foreground">
-              Screen locked
-            </h2>
-          </div>
-        </div>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Idle for {idleLabel}. Enter the {method === 'pin' ? 'PIN' : 'password'} for{' '}
-          <span className="font-medium text-foreground">{userLabel}</span> to continue.
-        </p>
-
-        {hasDeskPin ? (
-          <div className="mb-3 grid grid-cols-2 gap-1 rounded-md border border-border p-1">
-            {(
-              [
-                { id: 'pin' as const, label: 'PIN' },
-                { id: 'password' as const, label: 'Password' },
-              ] as const
-            ).map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                disabled={pending || signingOut}
-                onClick={() => {
-                  setMethod(row.id)
-                  setSecret('')
-                  setError(null)
-                }}
-                className={cn(
-                  'rounded-sm px-2 py-1.5 text-sm font-medium transition-colors',
-                  method === row.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {row.label}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="mb-3 text-xs text-muted-foreground">
-            Optional: set a screen PIN in Settings → Profile (off by default).
-          </p>
-        )}
-
+      {prompting ? (
         <form
-          className="space-y-3"
+          className="w-full max-w-xs rounded-2xl border border-border bg-card p-6 text-foreground shadow-sm"
           onSubmit={(event) => {
             event.preventDefault()
             unlock()
           }}
         >
-          <label className="block text-xs font-medium text-muted-foreground">
+          <h2 id="idle-lock-title" className="text-center text-sm font-medium">
+            Unlock
+          </h2>
+          <p className="mt-1 text-center text-xs text-muted-foreground">
+            Idle for {idleLabel}. {method === 'pin' ? 'PIN' : 'Password'} for {userLabel}.
+          </p>
+          {hasDeskPin ? (
+            <div className="mt-3 flex items-center justify-center gap-4 text-sm">
+              {(
+                [
+                  { id: 'pin' as const, label: 'PIN' },
+                  { id: 'password' as const, label: 'Password' },
+                ] as const
+              ).map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  disabled={pending || signingOut}
+                  onClick={() => {
+                    setMethod(row.id)
+                    setSecret('')
+                    setError(null)
+                  }}
+                  className={cn(
+                    'disabled:opacity-50',
+                    method === row.id ? 'font-medium text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {row.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <label className="mt-4 block text-sm">
             {method === 'pin' ? `PIN (${DESK_PIN_LENGTHS.join(', ')} digits)` : 'Password'}
             <Input
               type="password"
               inputMode={method === 'pin' ? 'numeric' : undefined}
               autoComplete={method === 'pin' ? 'off' : 'current-password'}
               autoFocus
+              placeholder={method === 'pin' ? 'PIN' : 'Password'}
               value={secret}
               disabled={pending || signingOut}
               onChange={(event) => {
                 const next = event.target.value
                 setSecret(method === 'pin' ? next.replace(/\D/g, '').slice(0, 10) : next)
               }}
-              className="mt-1"
+              className="mt-1.5 h-10 bg-background text-base"
               maxLength={method === 'pin' ? 10 : undefined}
             />
           </label>
           {error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="mt-3 text-sm text-destructive">
               {error}
             </p>
           ) : null}
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="submit" disabled={pending || signingOut || !canSubmit}>
-              {pending ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Unlock
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending || signingOut}
-              onClick={signOut}
-            >
-              {signingOut ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              Sign out
-            </Button>
-          </div>
+          <Button type="submit" disabled={pending || signingOut} className="mt-4 h-10 w-full text-base">
+            {pending ? <Loader2Icon className="size-4 animate-spin" /> : null}
+            Unlock
+          </Button>
         </form>
-      </div>
-    </div>
+      ) : (
+        <button
+          type="button"
+          id="idle-lock-title"
+          onClick={() => setPrompting(true)}
+          className={lockTileClass}
+        >
+          <span className="flex flex-col items-center gap-3">
+            <LockIcon className="size-8" strokeWidth={1.75} />
+            <span className="text-sm font-medium">Unlock</span>
+          </span>
+        </button>
+      )}
+    </LockScreenChrome>
   )
 }

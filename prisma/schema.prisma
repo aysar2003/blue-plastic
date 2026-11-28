@@ -916,7 +916,6 @@ model Organization {
   serviceJobs          ServiceJob[]
   salesContracts       SalesContract[]
   capaNotes            CapaNote[]
-  dashboards           Dashboard[]
   metricSnapshots      MetricSnapshot[]
   priceLists           PriceList[]
   itemPromotions       ItemPromotion[]
@@ -1284,6 +1283,11 @@ model Membership {
   /// Switch company databases (Connect). Only an admin may hold this, and only
   /// the system owner may turn it on. Staff never receive it.
   canConnect Boolean @default(false)
+
+  /// Stores this member may see. Empty = all active stores (unrestricted).
+  /// Store-scoped roles (store keeper, cashier, POS supervisor) should be
+  /// assigned at least one id when invited.
+  storeIds String[] @default([])
 
   /// Incremented on every role or status change. The JWT carries the value it was
   /// issued with; a mismatch invalidates the session on the next request, which
@@ -7008,54 +7012,6 @@ model PickTask {
   @@index([orgId, sourceType, sourceId])
   @@index([orgId, waveId])
   @@map("pick_tasks")
-}
-
-enum DashboardTileKind {
-  KPI
-  REPORT
-  SPARK
-}
-
-/// Phase 30: configurable SME board above home KPI pins.
-model Dashboard {
-  id    String @id @default(cuid())
-  orgId String
-
-  name        String
-  description String?
-  isActive    Boolean @default(true)
-
-  createdById String?
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
-
-  organization Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  tiles        DashboardTile[]
-
-  @@index([orgId, isActive, name])
-  @@map("dashboards")
-}
-
-model DashboardTile {
-  id          String @id @default(cuid())
-  dashboardId String
-  orgId       String
-
-  kind      DashboardTileKind
-  /// KPI key, report path key, or spark metric id.
-  refKey    String
-  title     String?
-  sortOrder Int     @default(0)
-  /// Optional threshold; board shows a banner when the resolved value crosses it.
-  threshold Decimal? @db.Decimal(19, 4)
-
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @db.Timestamptz(6)
-
-  dashboard Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
-
-  @@index([orgId, dashboardId, sortOrder])
-  @@map("dashboard_tiles")
 }
 
 /// Phase 32: daily KPI/metric snapshots from business-overview (not a second ledger).

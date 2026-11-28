@@ -18,6 +18,9 @@ export type ItemActivity = {
   ticketNumber: string | null
   ticketHref: string | null
   /** Shelf the goods left or entered — office or named store. */
+  storeId: string | null
+  /** Transfer tickets may also touch a destination shelf. */
+  toStoreId?: string | null
   storeName: string | null
   storeHref: string | null
   party: string
@@ -28,6 +31,11 @@ export type ItemActivity = {
   salesPrice: string | null
   amount: string
   href: string
+}
+
+export type ItemActivityFilter = {
+  kind?: ActivityKind
+  storeId?: string | null
 }
 
 const money = (value: Decimal.Value) => toMoneyString(value, 2)
@@ -106,8 +114,12 @@ export async function itemActivity(
   ctx: OrgContext,
   itemId: string,
   range: { from: CalendarDate; to: CalendarDate },
-  kind: ActivityKind,
+  kindOrFilter: ActivityKind | ItemActivityFilter = 'all',
 ): Promise<ItemActivity[]> {
+  const filter: ItemActivityFilter =
+    typeof kindOrFilter === 'string' ? { kind: kindOrFilter } : kindOrFilter
+  const kind = filter.kind ?? 'all'
+  const storeFilter = filter.storeId ?? null
   const from = toDate(range.from)
   const to = toDate(range.to)
   const salesPosted = { notIn: ['DRAFT', 'VOID', 'DECLINED'] as const }
@@ -140,6 +152,7 @@ export async function itemActivity(
       status: true,
       salesDocumentLineId: true,
       store: { select: { name: true } },
+      toStoreId: true,
       toStore: { select: { name: true } },
       transfer: { select: { id: true, number: true } },
     },
@@ -204,6 +217,7 @@ export async function itemActivity(
       number: doc.number,
       ticketNumber: ticket?.number ?? null,
       ticketHref: ticket ? `/stores/tickets/${ticket.id}/print` : null,
+      storeId,
       storeName,
       storeHref: storeId ? `/stores/${storeId}` : null,
       party: doc.customer.displayName,
@@ -258,6 +272,7 @@ export async function itemActivity(
       number: doc.number,
       ticketNumber: null,
       ticketHref: null,
+      storeId: line.storeId ?? null,
       storeName: line.store?.name ?? null,
       storeHref: line.storeId ? `/stores/${line.storeId}` : null,
       party: doc.vendor?.displayName ?? '—',
@@ -284,6 +299,8 @@ export async function itemActivity(
       number: ticket.transfer?.number ?? '',
       ticketNumber: ticket.number,
       ticketHref: `/stores/tickets/${ticket.id}/print`,
+      storeId: ticket.storeId,
+      toStoreId: ticket.toStoreId ?? null,
       storeName: storeLabel,
       storeHref: `/stores/${ticket.storeId}`,
       party,
@@ -376,6 +393,7 @@ export async function itemActivity(
       number: line.adjustment.number,
       ticketNumber: null,
       ticketHref: null,
+      storeId: shelf?.storeId ?? null,
       storeName: shelf?.store?.name ?? null,
       storeHref: shelf?.storeId ? `/stores/${shelf.storeId}` : null,
       party: [line.adjustment.account.name, line.adjustment.reason].filter(Boolean).join(' · '),
@@ -395,6 +413,7 @@ export async function itemActivity(
       number: '',
       ticketNumber: null,
       ticketHref: null,
+      storeId: opening.storeId ?? null,
       storeName: opening.store?.name ?? null,
       storeHref: opening.storeId ? `/stores/${opening.storeId}` : null,
       party: 'Opening balance',
@@ -423,7 +442,21 @@ export async function itemActivity(
 
   return withBalance
     .filter((row) => matchesKind(row.type.replace(' (void)', ''), kind))
+    .filter((row) => {
+      if (!storeFilter) return true
+      return row.storeId === storeFilter || row.toStoreId === storeFilter
+    })
     .map(({ sort: _sort, ...row }) => row)
+}
+
+export type ActivitySide = 'sales' | 'purchases' | 'other'
+
+/** Sales vs bill/purchase vs everything else — for split total footers. */
+export function activitySide(type: string): ActivitySide {
+  const label = type.replace(' (void)', '')
+  if (SALES_TYPES.has(label)) return 'sales'
+  if (PURCHASE_TYPES.has(label)) return 'purchases'
+  return 'other'
 }
 
 export function activityTotals(rows: ItemActivity[]) {
@@ -434,4 +467,22 @@ export function activityTotals(rows: ItemActivity[]) {
     amount: counted.reduce((sum, row) => sum.plus(row.amount), ZERO),
     balance: lastBalance,
   }
+}
+
+/** Qty / amount for sales, purchases (bills), and the rest — same cut as the grid. */
+export function activitySideTotals(rows: ItemActivity[]) {
+  const counted = rows.filter((row) => !row.type.startsWith('Store ticket'))
+  const empty = () => ({ quantity: ZERO, amount: ZERO })
+  const sides = {
+    sales: empty(),
+    purchases: empty(),
+    other: empty(),
+  }
+  for (const row of counted) {
+    const side = activitySide(row.type)
+    sides[side].quantity = sides[side].quantity.plus(row.quantity)
+    sides[side].amount = sides[side].amount.plus(row.amount)
+  }
+  const all = activityTotals(rows)
+  return { ...sides, all }
 }

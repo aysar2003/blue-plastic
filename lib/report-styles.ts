@@ -115,8 +115,8 @@ export const REPORT_STYLES: ReportStyleOption[] = [
   {
     id: 'luxury',
     label: 'Luxury',
-    blurb: 'Warm cream sheet, champagne bands, gold accent — dark ink so VIP desks stay readable.',
-    swatches: ['#FBF7F0', '#E8DCC8', '#C4A574'],
+    blurb: 'Clean white sheet, quiet grey bands, gold accent — dark ink so VIP desks stay readable.',
+    swatches: ['#FFFFFF', '#F3F4F6', '#C4A574'],
   },
   {
     id: 'ai',

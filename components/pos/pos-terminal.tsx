@@ -260,6 +260,8 @@ export function PosTerminal(props: {
   currency: string
   orgId: string
   orgName: string
+  hasLogo?: boolean
+  logoVersion?: Date | string | number | null
   /**
    * Method Payment fills with the amount due. Computed when the till loads,
    * so opening the dialog does not wait on past sales.
@@ -2559,7 +2561,12 @@ export function PosTerminal(props: {
       ) : null}
 
       {locked ? (
-        <RegisterLock orgName={props.orgName} onUnlock={() => writeRegisterLocked(props.register.id, false)} />
+        <RegisterLock
+          orgName={props.orgName}
+          hasLogo={props.hasLogo}
+          logoVersion={props.logoVersion}
+          onUnlock={() => writeRegisterLocked(props.register.id, false)}
+        />
       ) : null}
     </div>
   )

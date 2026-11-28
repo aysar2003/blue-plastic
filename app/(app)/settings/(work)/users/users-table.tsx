@@ -46,8 +46,11 @@ export type UsersTableRow = {
   status: MembershipStatus
   permissionsOverride: string[]
   canConnect: boolean
+  storeIds: string[]
+  storeLabels: string[]
   isSelf: boolean
   isOwner: boolean
+  isSystemOwner: boolean
   canManageRow: boolean
   showConnectToggle: boolean
   name: string
@@ -74,6 +77,7 @@ export function UsersTable({
   roleTemplates,
   canUpdate,
   canRemove,
+  stores = [],
 }: {
   rows: UsersTableRow[]
   sort: SortState
@@ -82,6 +86,7 @@ export function UsersTable({
   roleTemplates: Record<string, string[]>
   canUpdate: boolean
   canRemove: boolean
+  stores?: { id: string; name: string; isOffice: boolean }[]
 }) {
   const { prefs, visible, toggle, reorder } = useTableColumnPrefs('bpc.usersColumns', COLUMNS)
 
@@ -240,8 +245,10 @@ export function UsersTable({
                         role={member.role}
                         name={member.name}
                         permissionsOverride={member.permissionsOverride}
+                        storeIds={member.storeIds}
                         roles={roles}
                         roleTemplates={roleTemplates}
+                        stores={stores}
                       />
                     ) : null}
                     <MemberActions
@@ -251,12 +258,16 @@ export function UsersTable({
                       name={member.name}
                       email={member.email}
                       permissionsOverride={member.permissionsOverride}
+                      storeIds={member.storeIds}
                       roles={roles}
                       roleTemplates={roleTemplates}
                       canUpdate={canUpdate}
                       canRemove={canRemove}
+                      stores={stores}
                     />
                   </div>
+                ) : member.isSystemOwner ? (
+                  <span className="text-xs text-muted-foreground">Console</span>
                 ) : member.isOwner ? (
                   <span className="text-xs text-muted-foreground">Owner</span>
                 ) : member.isSelf ? (

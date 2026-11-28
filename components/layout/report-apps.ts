@@ -127,15 +127,6 @@ export const REPORT_SECTIONS: LauncherSection[] = [
         blurb: 'Each line as a share of income',
       },
       {
-        key: 'dashboards',
-        label: 'Dashboards',
-        href: '/reports/dashboards',
-        icon: 'trending',
-        accent: '#0369A1',
-        wash: '#E0F2FE',
-        blurb: 'KPI boards from existing reports',
-      },
-      {
         key: 'report-packs',
         label: 'Report packs',
         href: '/reports/packs',

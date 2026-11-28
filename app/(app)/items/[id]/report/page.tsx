@@ -8,35 +8,22 @@ import { ReportTable } from '@/components/reports/report-table'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDate } from '@/lib/date'
 import { formatMoney } from '@/lib/money'
-import { cn } from '@/lib/utils'
 import { requireOrgContext } from '@/server/auth/context'
 import { db } from '@/server/db'
 import * as inventoryService from '@/server/services/inventory.service'
 import {
-  activityTotals,
+  activitySide,
   itemActivity,
   type ActivityKind,
   type PriceView,
 } from '@/server/services/item-activity'
 import type { ReportColumn, ReportTable as ReportTableData } from '@/server/reports/catalogue'
-import { readSettings, settingsToQuery, type SearchParams } from '@/app/(app)/reports/params'
+import { loadFilterOptions } from '@/app/(app)/reports/filter-options'
+import { readSettings, type SearchParams } from '@/app/(app)/reports/params'
 import { ReportControls } from '@/app/(app)/reports/report-controls'
+import { ItemReportFilters } from './item-report-filters'
 
 export const metadata: Metadata = { title: 'Item quick report' }
-
-const KINDS: { value: ActivityKind; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'sales', label: 'Sales' },
-  { value: 'purchases', label: 'Purchases' },
-  { value: 'tickets', label: 'Tickets' },
-  { value: 'adjustments', label: 'Adjustments' },
-]
-
-const PRICES: { value: PriceView; label: string }[] = [
-  { value: 'both', label: 'Cost and sales price' },
-  { value: 'cost', label: 'Cost' },
-  { value: 'sales', label: 'Sales price' },
-]
 
 function readKind(value: string | undefined): ActivityKind {
   return value === 'sales' ||
@@ -64,6 +51,7 @@ export default async function ItemQuickReportPage({
   const settings = readSettings(query, ctx.organization)
   const kind = readKind(typeof query.kind === 'string' ? query.kind : undefined)
   const price = readPrice(typeof query.price === 'string' ? query.price : undefined)
+  const storeId = typeof query.storeId === 'string' && query.storeId ? query.storeId : null
 
   const item = await db.item.findFirst({
     where: { id, orgId: ctx.orgId, deletedAt: null },
@@ -72,12 +60,12 @@ export default async function ItemQuickReportPage({
   if (!item) notFound()
 
   const tracked = item.type === 'INVENTORY'
-  const [rows, stock] = await Promise.all([
-    itemActivity(ctx, id, settings.range, kind),
+  const [rows, stock, filterOptions] = await Promise.all([
+    itemActivity(ctx, id, settings.range, { kind, storeId }),
     tracked ? inventoryService.stockOnHand(ctx) : Promise.resolve(null),
+    loadFilterOptions(ctx.orgId, ['store']),
   ])
   const position = stock?.items.find((row) => row.itemId === id)
-  const totals = activityTotals(rows)
   const currency = ctx.organization.baseCurrency
   const canAdjust = tracked && ctx.permissions.has('inventory:adjust')
   const canEdit = ctx.permissions.has('item:update')
@@ -120,21 +108,9 @@ export default async function ItemQuickReportPage({
         },
       }
     }),
-    totals: {
-      date: 'Total',
-      quantity: totals.quantity.toFixed(2),
-      balance: totals.balance ?? null,
-      amount: totals.amount.toFixed(2),
-    },
     empty: 'Nothing posted for this item in this period.',
-    note: 'Store is the shelf goods left or entered. Ticket on a sale opens the pick ticket. Qty is the change (+ in, − out); Balance is on-hand after the line.',
-  }
-
-  const keep = settingsToQuery(settings, { kind, price })
-  const chip = (next: Record<string, string>) => {
-    const params = new URLSearchParams(keep)
-    for (const [key, value] of Object.entries(next)) params.set(key, value)
-    return `/items/${id}/report?${params.toString()}`
+    note:
+      'Footer splits Sales (invoices / receipts / credits) from Purchases (bills / expenses / vendor credits). Store tickets are not in Amount. Qty is + in / − out; Balance is on-hand after the line.',
   }
 
   return (
@@ -195,44 +171,27 @@ export default async function ItemQuickReportPage({
         basis={settings.basis}
         comparison={settings.comparison}
         controls={{ mode: 'range', exportAs: undefined }}
+        memorizeTitle={`${item.name} activity`}
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-4">
-        <div className="flex flex-wrap gap-1">
-          {KINDS.map((filter) => (
-            <Link
-              key={filter.value}
-              href={chip({ kind: filter.value })}
-              className={cn(
-                'rounded-md px-2.5 py-1 text-sm',
-                kind === filter.value ? 'bg-secondary font-medium' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {filter.label}
-            </Link>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {PRICES.map((filter) => (
-            <Link
-              key={filter.value}
-              href={chip({ price: filter.value })}
-              className={cn(
-                'rounded-md px-2.5 py-1 text-sm',
-                price === filter.value ? 'bg-secondary font-medium' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {filter.label}
-            </Link>
-          ))}
-        </div>
-      </div>
+      <ItemReportFilters
+        kind={kind}
+        price={price}
+        storeId={storeId}
+        stores={filterOptions.stores}
+      />
 
       <ReportTable
         table={table}
         currency={currency}
         timeZone={ctx.organization.timeZone}
         storageKey={`bp-item-activity-${id}`}
+        totalGroups={[
+          { id: 'sales', label: 'Sales' },
+          { id: 'purchases', label: 'Purchases' },
+          { id: 'other', label: 'Other' },
+        ]}
+        rowTotalGroup={(row) => activitySide(String(row.cells.type ?? ''))}
       />
     </>
   )

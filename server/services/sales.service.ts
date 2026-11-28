@@ -3232,8 +3232,15 @@ async function loadTaxCodes(
 
 function serialise<T extends Record<string, unknown>>(row: T) {
   const out: Record<string, unknown> = { ...row }
-  for (const key of ['subtotal', 'discountAmount', 'taxTotal', 'total']) {
-    if (out[key] && typeof out[key] === 'object') out[key] = String(out[key])
+  // Prisma Decimals cannot cross the RSC → client boundary (print / MerchantInvoice).
+  for (const key of ['subtotal', 'discountAmount', 'taxTotal', 'total', 'exchangeRate']) {
+    if (out[key] != null && typeof out[key] === 'object') out[key] = String(out[key])
   }
-  return out as T & { subtotal: string; discountAmount: string; taxTotal: string; total: string }
+  return out as T & {
+    subtotal: string
+    discountAmount: string
+    taxTotal: string
+    total: string
+    exchangeRate: string
+  }
 }

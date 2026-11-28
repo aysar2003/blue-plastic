@@ -3,6 +3,7 @@ import 'server-only'
 import { formatDate, formatLongTransactionDate, isCalendarDate, toCalendarDate } from '@/lib/date'
 import {
   DEFAULT_DOCUMENT_TEMPLATE,
+  isTradePaper,
   type DocumentTemplate,
 } from '@/lib/document-template'
 import { formatMoney, ZERO } from '@/lib/money'
@@ -39,7 +40,7 @@ export type SalesDocumentPdfInput = {
   number: string
   date: Date | string
   ink?: PrintInk
-  /** VIP champagne letterhead when desk System look is Luxury. */
+  /** Kept for callers. Every look uses the same white paper and template accent. */
   look?: import('@/lib/print-look').PrintLook
   createdAt?: Date | null
   timeZone?: string
@@ -117,13 +118,13 @@ const WHITE = [1, 1, 1] as const
 export function renderSalesDocumentPdf(input: SalesDocumentPdfInput): Uint8Array {
   const template = input.template ?? DEFAULT_DOCUMENT_TEMPLATE
   const continueHeader =
-    template.paperStyle === 'trade' ? tradeContinueHeader(input) : merchantContinueHeader(input)
+    isTradePaper(template.paperStyle) ? tradeContinueHeader(input) : merchantContinueHeader(input)
   return buildTextPdf(salesDocumentPdfRows(input), { ink: input.ink, continueHeader })
 }
 
 function salesDocumentPdfRows(input: SalesDocumentPdfInput): PdfRow[] {
   const template = input.template ?? DEFAULT_DOCUMENT_TEMPLATE
-  if (template.paperStyle === 'trade') return tradeDocumentPdfRows(input)
+  if (isTradePaper(template.paperStyle)) return tradeDocumentPdfRows(input)
   const look = input.look ?? 'default'
   const accent = merchantPdfAccentForLook(
     look,
@@ -565,7 +566,7 @@ export function renderDocumentPackPdf(input: {
   })
   const first = input.documents[0]
   const continueHeader = first
-    ? (first.template ?? DEFAULT_DOCUMENT_TEMPLATE).paperStyle === 'trade'
+    ? isTradePaper((first.template ?? DEFAULT_DOCUMENT_TEMPLATE).paperStyle)
       ? tradeContinueHeader(first)
       : merchantContinueHeader(first)
     : []
@@ -795,9 +796,9 @@ function tradeDocumentPdfRows(input: SalesDocumentPdfInput): PdfRow[] {
   })
   rows.push({
     size: 9,
-    height: 14,
+    height: 16,
     runs: [
-      { text: input.createdByName?.trim() || '—', color: ink },
+      { text: (input.createdByName?.trim() || '—').slice(0, 28), color: ink },
       { text: input.reference?.trim() || '—', x: 220, color: ink },
       { text: date, x: 400, color: ink },
     ],
@@ -827,12 +828,13 @@ function tradeDocumentPdfRows(input: SalesDocumentPdfInput): PdfRow[] {
     })
   }
   const remarks = input.message?.trim() || (input.template ?? DEFAULT_DOCUMENT_TEMPLATE).terms.trim() || '—'
+  rows.push({ height: 6, runs: [] })
   rows.push({
     size: 9,
-    height: 14,
+    height: 16,
     runs: [
-      { text: 'Remarks:', bold: true, color: ink },
-      { text: ` ${remarks.slice(0, 180)}`, color: ink },
+      { text: 'Remarks:', x: PDF_PAGE.left, bold: true, color: ink },
+      { text: remarks.slice(0, 88), x: 100, color: ink },
     ],
   })
 

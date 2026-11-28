@@ -6,6 +6,7 @@ import { Prisma } from '@prisma/client'
 import { Decimal } from 'decimal.js'
 
 import { toCalendarDate, today, toDate, type CalendarDate } from '@/lib/date'
+import { letterheadOf } from '@/lib/letterhead'
 import { money, toMoneyString } from '@/lib/money'
 import {
   applyAdvances,
@@ -36,6 +37,7 @@ import * as approvalService from '@/server/services/approval.service'
 import * as attendanceService from '@/server/services/attendance.service'
 import * as hrSettingsService from '@/server/services/hr-settings.service'
 import * as leaveService from '@/server/services/leave.service'
+import * as organizationService from '@/server/services/organization.service'
 import { sendOrgMail } from '@/server/services/mail.service'
 import { renderPayslipPdf } from '@/server/reports/payslip-pdf'
 const STANDARD_RULES: {
@@ -1615,8 +1617,13 @@ async function loadPayslipPdf(ctx: OrgContext, payslipId: string) {
 
 export async function payslipPdf(ctx: OrgContext, payslipId: string) {
   const { slip, ytdNet, ytdGross } = await loadPayslipPdf(ctx, payslipId)
+  const company = letterheadOf(ctx.organization)
+  const template = await organizationService.getPrintTemplate(ctx)
   const bytes = renderPayslipPdf({
-    orgName: ctx.organization.name,
+    orgName: company.name,
+    orgAddress: company.address ? [company.address] : [],
+    orgPhone: company.phone,
+    orgEmail: company.email,
     number: slip.number ?? slip.id.slice(-6),
     employeeName: slip.employee.name,
     department: slip.employee.department,
@@ -1634,6 +1641,7 @@ export async function payslipPdf(ctx: OrgContext, payslipId: string) {
       kind: line.kind,
       affectsNet: line.affectsNet,
     })),
+    template,
   })
   return { bytes, filename: `${slip.number ?? 'payslip'}.pdf`, slip }
 }

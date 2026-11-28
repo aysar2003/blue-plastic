@@ -28,7 +28,11 @@ import { Label } from '@/components/ui/label'
 import { buildPackPrintHtml, hasPrintablePaper } from '@/lib/pack-print-html'
 import { readStoredPaperMetaHidden, withPaperMetaHidden } from '@/lib/paper-meta-fields'
 import { paperChoiceCookie } from '@/lib/paper-choice'
-import type { PaperStyle } from '@/lib/document-template'
+import {
+  isOdooPaperLayout,
+  PAPER_STYLE_OPTIONS,
+  type PaperStyle,
+} from '@/lib/document-template'
 import { readStoredPrintInk, withPrintInk } from '@/lib/print-ink'
 import { withDeskPrintLook } from '@/lib/print-look'
 import { cn } from '@/lib/utils'
@@ -360,26 +364,32 @@ export function DocumentActions({
 
       {!emailOnly ? (
         <>
-          <div className="flex items-center rounded-md border border-input p-0.5">
-            {(
-              [
-                ['merchant', 'Merchant'],
-                ['trade', 'Trade'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => choosePaper(id)}
-                className={cn(
-                  'rounded px-2 py-1 text-xs font-medium',
-                  paperStyle === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {isOdooPaperLayout(paperStyle) ? (
+            <span className="rounded-md border border-input px-2 py-1 text-xs font-medium text-muted-foreground">
+              Layout · {PAPER_STYLE_OPTIONS.find((option) => option.id === paperStyle)?.label ?? paperStyle}
+            </span>
+          ) : (
+            <div className="flex items-center rounded-md border border-input p-0.5">
+              {(
+                [
+                  ['merchant', 'Merchant'],
+                  ['trade', 'Trade'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => choosePaper(id)}
+                  className={cn(
+                    'rounded px-2 py-1 text-xs font-medium',
+                    paperStyle === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <PrintInkMenu printHref={printHref} />
           <PdfInkMenu pdfHref={pdfHref} filename={`${baseName}.pdf`} matchPrintPaper={pdfMatchesPrint} />
           {excelHref ? (

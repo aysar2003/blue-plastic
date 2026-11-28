@@ -146,6 +146,7 @@ suite('QuickBooks-style lists follow the documents', () => {
         canConnect: true,
         systemOwnerBreakGlass: false,
         portalCustomerId: null,
+      allowedStoreIds: null,
         features: DEFAULT_FEATURE_FLAGS,
         organization: { ...orgFields, hasLogo: Boolean(logoStorageKey) },
         user: {

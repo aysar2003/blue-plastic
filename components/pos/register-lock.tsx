@@ -1,10 +1,17 @@
 'use client'
 
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { CameraIcon, ShoppingBasketIcon } from 'lucide-react'
+import { ShoppingBasketIcon } from 'lucide-react'
 
+import {
+  LockLogoMark,
+  LockScreenChrome,
+  lockExitClass,
+  lockTileClass,
+} from '@/components/security/lock-screen-chrome'
 import { fullScreenOverlayZIndex } from '@/lib/dialog-stack'
+import { orgLogoUrl } from '@/lib/org-brand'
 
 export function lockStorageKey(registerId: string) {
   return `bp-register-lock:${registerId}`
@@ -49,63 +56,27 @@ export function useClientReady() {
   )
 }
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-
-function clock(now: Date) {
-  const hours = now.getHours()
-  const minutes = String(now.getMinutes()).padStart(2, '0')
-  const seconds = String(now.getSeconds()).padStart(2, '0')
-  const suffix = hours >= 12 ? 'PM' : 'AM'
-  const hour12 = hours % 12 || 12
-  return {
-    time: `${String(hour12).padStart(2, '0')}:${minutes}:${seconds} ${suffix}`,
-    date: `${WEEKDAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${String(now.getDate()).padStart(2, '0')}, ${now.getFullYear()}`,
-  }
-}
-
 /**
  * The register lock. Unlock returns to the till; Backend leaves the register
  * for the rest of the books. Nothing is posted from this screen.
+ * Colours are the active Appearance theme, same chrome as the desk lock.
  */
 export function RegisterLock({
   orgName,
+  hasLogo = false,
+  logoVersion = null,
   onUnlock,
   unlockHref,
   backendHref = '/dashboard',
 }: {
   orgName: string
+  hasLogo?: boolean
+  logoVersion?: Date | string | number | null
   onUnlock?: () => void
   unlockHref?: string
   backendHref?: string
 }) {
-  const [now, setNow] = useState<Date | null>(null)
-
-  useEffect(() => {
-    const tick = () => setNow(new Date())
-    const start = window.setTimeout(tick, 0)
-    const id = window.setInterval(tick, 1000)
-    return () => {
-      window.clearTimeout(start)
-      window.clearInterval(id)
-    }
-  }, [])
-
-  const shown = now ? clock(now) : { time: '—', date: '' }
-
+  const logoSrc = orgLogoUrl(hasLogo, logoVersion)
   const unlock = (
     <span className="flex flex-col items-center gap-3 text-foreground">
       <ShoppingBasketIcon className="size-8" strokeWidth={1.75} />
@@ -114,52 +85,33 @@ export function RegisterLock({
   )
 
   return (
-    <div
-      className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground"
-      style={{ zIndex: fullScreenOverlayZIndex(80) }}
-    >
-      <header className="relative flex items-start justify-between px-8 pt-8">
-        <div>
-          <p className="text-3xl font-light tracking-tight tabular-nums">{shown.time}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{shown.date}</p>
-        </div>
-        <p className="text-lg font-semibold tracking-[0.18em]">{orgName.toUpperCase()}</p>
-        <Link
-          href="/settings/organization"
-          className="flex items-center gap-2 text-sm text-primary hover:underline"
-        >
-          <CameraIcon className="size-4" />
-          Your logo
-        </Link>
-      </header>
-
-      <div className="relative flex flex-1 items-center justify-center">
-        {onUnlock ? (
-          <button
-            type="button"
-            onClick={onUnlock}
-            className="grid size-40 place-items-center rounded-2xl border border-border bg-card shadow-sm"
-          >
-            {unlock}
-          </button>
+    <LockScreenChrome
+      orgName={orgName}
+      zIndex={fullScreenOverlayZIndex(80)}
+      corner={
+        logoSrc ? (
+          <LockLogoMark logoSrc={logoSrc} />
         ) : (
-          <Link
-            href={unlockHref ?? '/pos'}
-            className="grid size-40 place-items-center rounded-2xl border border-border bg-card shadow-sm"
-          >
-            {unlock}
+          <Link href="/settings/organization" className="hover:underline">
+            <LockLogoMark />
           </Link>
-        )}
-      </div>
-
-      <footer className="relative flex justify-center pb-10">
-        <Link
-          href={backendHref}
-          className="rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
+        )
+      }
+      footer={
+        <Link href={backendHref} className={lockExitClass}>
           Backend
         </Link>
-      </footer>
-    </div>
+      }
+    >
+      {onUnlock ? (
+        <button type="button" onClick={onUnlock} className={lockTileClass}>
+          {unlock}
+        </button>
+      ) : (
+        <Link href={unlockHref ?? '/pos'} className={lockTileClass}>
+          {unlock}
+        </Link>
+      )}
+    </LockScreenChrome>
   )
 }

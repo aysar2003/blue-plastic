@@ -15,16 +15,19 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/roles'
 import { inviteUserForm } from './actions'
+import { StoreLimitPicker, type StoreOption } from './store-limit-picker'
 
 type AccessMode = 'preset' | 'apps'
 
 export function InviteUserDialog({
   roles,
   roleTemplates,
+  stores,
 }: {
   roles: string[]
   /** Permission keys for each preset role — seeds the apps matrix. */
   roleTemplates: Record<string, string[]>
+  stores: StoreOption[]
 }) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<AccessMode>('apps')
@@ -32,6 +35,7 @@ export function InviteUserDialog({
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(roleTemplates[roles[0] ?? 'VIEWER'] ?? []),
   )
+  const [storeIds, setStoreIds] = useState<string[]>([])
   const [state, formAction] = useActionState(inviteUserForm, idleState)
   const closeRef = useRef(false)
 
@@ -39,6 +43,8 @@ export function InviteUserDialog({
     () => JSON.stringify(mode === 'apps' ? [...selected] : []),
     [mode, selected],
   )
+  const storeIdsJson = useMemo(() => JSON.stringify(storeIds), [storeIds])
+  const effectiveRole = mode === 'apps' ? 'CUSTOM' : role
 
   useEffect(() => {
     if (state.status === 'success' && !closeRef.current) {
@@ -76,7 +82,8 @@ export function InviteUserDialog({
         <form action={formAction} className="space-y-4">
           <FormStatus state={state} />
           <input type="hidden" name="permissionsOverride" value={permissionsJson} />
-          <input type="hidden" name="role" value={mode === 'apps' ? 'CUSTOM' : role} />
+          <input type="hidden" name="storeIds" value={storeIdsJson} />
+          <input type="hidden" name="role" value={effectiveRole} />
 
           <Field name="name" label="Name" required error={state.fieldErrors?.name}>
             <Input {...fieldProps('name', state.fieldErrors?.name)} autoFocus required />
@@ -176,6 +183,14 @@ export function InviteUserDialog({
               <PermissionMatrix selected={selected} onChange={setSelected} />
             </div>
           )}
+
+          <StoreLimitPicker
+            stores={stores}
+            role={effectiveRole}
+            selected={storeIds}
+            onChange={setStoreIds}
+            error={state.fieldErrors?.storeIds}
+          />
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>

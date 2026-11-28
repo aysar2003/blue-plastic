@@ -15,6 +15,7 @@ import {
   memberAvatarStyle,
   memberInitials,
 } from './member-ui'
+import type { StoreOption } from './store-limit-picker'
 import type { UsersTableRow } from './users-table'
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INVITED' | 'SUSPENDED'
@@ -33,6 +34,8 @@ export function UsersWorkspace({
   selectedId,
   days,
   performanceByUserId,
+  viewerIsSystemOwner = false,
+  stores = [],
 }: {
   rows: UsersTableRow[]
   roles: string[]
@@ -42,6 +45,8 @@ export function UsersWorkspace({
   selectedId: string | null
   days: PerformancePeriodDays
   performanceByUserId?: UsersPerformanceMap
+  viewerIsSystemOwner?: boolean
+  stores?: StoreOption[]
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -83,6 +88,15 @@ export function UsersWorkspace({
     })
   }, [rows, localQuery, statusFilter, presenceFilter])
 
+  const consoleRows = useMemo(
+    () => filtered.filter((row) => row.isSystemOwner),
+    [filtered],
+  )
+  const companyRows = useMemo(
+    () => filtered.filter((row) => !row.isSystemOwner),
+    [filtered],
+  )
+
   useEffect(() => {
     const timer = window.setInterval(() => router.refresh(), 60_000)
     return () => window.clearInterval(timer)
@@ -91,14 +105,14 @@ export function UsersWorkspace({
   useEffect(() => {
     if (autoSelected.current || selectedId) return
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) return
-    const first = filtered[0]
+    const first = companyRows[0] ?? consoleRows[0]
     if (!first) return
     autoSelected.current = true
     const next = new URLSearchParams(searchParams.toString())
     next.set('member', first.id)
     const text = next.toString()
     router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false })
-  }, [selectedId, filtered, pathname, router, searchParams])
+  }, [selectedId, companyRows, consoleRows, pathname, router, searchParams])
 
   function selectMember(id: string | null) {
     const next = new URLSearchParams(searchParams.toString())
@@ -198,7 +212,10 @@ export function UsersWorkspace({
               ))}
             </div>
             <p className="text-[0.7rem] text-muted-foreground">
-              {filtered.length} member{filtered.length === 1 ? '' : 's'}
+              {companyRows.length} company user{companyRows.length === 1 ? '' : 's'}
+              {consoleRows.length > 0
+                ? ` · ${consoleRows.length} console`
+                : null}
               {onlineCount > 0 ? ` · ${onlineCount} online now` : null}
             </p>
           </div>
@@ -209,63 +226,44 @@ export function UsersWorkspace({
                 No members match.
               </li>
             ) : (
-              filtered.map((row) => {
-                const active = row.id === selectedId
-                return (
-                  <li key={row.id}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      onClick={() => selectMember(row.id)}
-                      className={cn(
-                        'group flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-all duration-200',
-                        active
-                          ? 'bg-primary/12 ring-1 ring-primary/35 shadow-[inset_3px_0_0_0_var(--primary)]'
-                          : 'hover:bg-background/40',
-                      )}
-                    >
-                      <span className="relative">
-                        <Avatar className={memberAvatarClass('sm')} style={memberAvatarStyle(row.name)}>
-                          <AvatarFallback
-                            className="bg-transparent text-inherit"
-                            style={memberAvatarStyle(row.name)}
-                          >
-                            {memberInitials(row.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span
-                          title={row.presenceLabel}
-                          className={cn(
-                            'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[color-mix(in_oklab,var(--card)_90%,black)]',
-                            presenceDotClass(row.online),
-                          )}
-                        />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5">
-                          <span className="truncate text-[0.875rem] font-semibold tracking-tight">
-                            {row.name}
-                          </span>
-                          {row.isSelf ? (
-                            <span className="rounded bg-background/50 px-1 py-px text-[0.6rem] font-medium text-muted-foreground uppercase">
-                              you
-                            </span>
-                          ) : null}
-                          {row.online ? (
-                            <span className="rounded bg-emerald-500/15 px-1 py-px text-[0.6rem] font-semibold tracking-wide text-emerald-600 uppercase dark:text-emerald-400">
-                              online
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                          {row.roleLabel} · {row.lastActiveLabel}
-                        </span>
-                      </span>
-                    </button>
+              <>
+                {consoleRows.length > 0 ? (
+                  <li className="px-2.5 pt-1 pb-0.5" role="presentation">
+                    <p className="text-[0.65rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                      Console
+                    </p>
+                    <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
+                      System owner — not company staff
+                    </p>
                   </li>
-                )
-              })
+                ) : null}
+                {consoleRows.map((row) => (
+                  <MemberListItem
+                    key={row.id}
+                    row={row}
+                    active={row.id === selectedId}
+                    onSelect={() => selectMember(row.id)}
+                  />
+                ))}
+                {companyRows.length > 0 ? (
+                  <li
+                    className={cn('px-2.5 pb-0.5', consoleRows.length > 0 ? 'pt-3' : 'pt-1')}
+                    role="presentation"
+                  >
+                    <p className="text-[0.65rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                      Company users
+                    </p>
+                  </li>
+                ) : null}
+                {companyRows.map((row) => (
+                  <MemberListItem
+                    key={row.id}
+                    row={row}
+                    active={row.id === selectedId}
+                    onSelect={() => selectMember(row.id)}
+                  />
+                ))}
+              </>
             )}
           </ul>
         </div>
@@ -286,6 +284,8 @@ export function UsersWorkspace({
               canRemove={canRemove}
               days={days}
               performance={performanceByUserId?.[selected.userId] ?? null}
+              viewerIsSystemOwner={viewerIsSystemOwner}
+              stores={stores}
               onClose={() => selectMember(null)}
             />
           ) : (
@@ -302,5 +302,80 @@ export function UsersWorkspace({
         </div>
       </div>
     </div>
+  )
+}
+
+function MemberListItem({
+  row,
+  active,
+  onSelect,
+}: {
+  row: UsersTableRow
+  active: boolean
+  onSelect: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        role="option"
+        aria-selected={active}
+        onClick={onSelect}
+        className={cn(
+          'group flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-all duration-200',
+          active
+            ? 'bg-primary/12 ring-1 ring-primary/35 shadow-[inset_3px_0_0_0_var(--primary)]'
+            : 'hover:bg-background/40',
+        )}
+      >
+        <span className="relative">
+          <Avatar className={memberAvatarClass('sm')} style={memberAvatarStyle(row.name)}>
+            <AvatarFallback
+              className="bg-transparent text-inherit"
+              style={memberAvatarStyle(row.name)}
+            >
+              {memberInitials(row.name)}
+            </AvatarFallback>
+          </Avatar>
+          <span
+            title={row.presenceLabel}
+            className={cn(
+              'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[color-mix(in_oklab,var(--card)_90%,black)]',
+              presenceDotClass(row.online),
+            )}
+          />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[0.875rem] font-semibold tracking-tight">
+              {row.name}
+            </span>
+            {row.isSelf ? (
+              <span className="rounded bg-background/50 px-1 py-px text-[0.6rem] font-medium text-muted-foreground uppercase">
+                you
+              </span>
+            ) : null}
+            {row.isSystemOwner ? (
+              <span className="rounded bg-primary/15 px-1 py-px text-[0.6rem] font-semibold text-primary uppercase">
+                console
+              </span>
+            ) : null}
+            {row.online ? (
+              <span className="rounded bg-emerald-500/15 px-1 py-px text-[0.6rem] font-semibold tracking-wide text-emerald-600 uppercase dark:text-emerald-400">
+                online
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {row.roleLabel}
+            {row.storeLabels.length > 0
+              ? ` · ${row.storeLabels.length === 1 ? row.storeLabels[0] : `${row.storeLabels.length} stores`}`
+              : null}
+            {' · '}
+            {row.lastActiveLabel}
+          </span>
+        </span>
+      </button>
+    </li>
   )
 }

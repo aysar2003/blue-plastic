@@ -11,6 +11,7 @@ import { requireOrgContext } from '@/server/auth/context'
 import { ASSIGNABLE_ROLES } from '@/lib/roles'
 import { permissionsFor } from '@/server/auth/permissions'
 import * as membershipService from '@/server/services/membership.service'
+import * as storeService from '@/server/services/store.service'
 import * as userPerformanceService from '@/server/services/user-performance.service'
 import { InviteUserDialog } from './invite-user-dialog'
 import { mapMemberRow } from './map-member-row'
@@ -34,10 +35,18 @@ export default async function UsersPage({
   const selectedId = (Array.isArray(memberRaw) ? memberRaw[0] : memberRaw)?.trim() || null
   const daysRaw = params.days
   const days = parsePerformanceDays(Array.isArray(daysRaw) ? daysRaw[0] : daysRaw)
-  const [{ rows: members, total }, performanceByUserId] = await Promise.all([
+  const [{ rows: members, total }, performanceByUserId, storeColumns] = await Promise.all([
     membershipService.list(ctx, query),
     userPerformanceService.performanceSummaryByUserId(ctx, days),
+    storeService.columns(ctx).catch(() => []),
   ])
+
+  const stores = storeColumns.map((store) => ({
+    id: store.id,
+    name: store.name,
+    isOffice: store.isOffice,
+  }))
+  const storeNameById = new Map(stores.map((store) => [store.id, store.name]))
 
   const canInvite = ctx.permissions.has('user:invite')
   const canUpdate = ctx.permissions.has('user:update')
@@ -46,7 +55,7 @@ export default async function UsersPage({
   const rows = members
     .slice()
     .sort((a, b) => a.user.name.localeCompare(b.user.name))
-    .map((member) => mapMemberRow(member, ctx, canUpdate, canRemove))
+    .map((member) => mapMemberRow(member, ctx, canUpdate, canRemove, storeNameById))
 
   return (
     <div className="space-y-5">
@@ -55,7 +64,11 @@ export default async function UsersPage({
         description="Select a member to manage profile, role, apps, status, and security."
         actions={
           canInvite ? (
-            <InviteUserDialog roles={[...ASSIGNABLE_ROLES]} roleTemplates={ROLE_TEMPLATES} />
+            <InviteUserDialog
+              roles={[...ASSIGNABLE_ROLES]}
+              roleTemplates={ROLE_TEMPLATES}
+              stores={stores}
+            />
           ) : undefined
         }
       />
@@ -89,7 +102,11 @@ export default async function UsersPage({
           }
           action={
             canInvite && !query.q ? (
-              <InviteUserDialog roles={[...ASSIGNABLE_ROLES]} roleTemplates={ROLE_TEMPLATES} />
+              <InviteUserDialog
+                roles={[...ASSIGNABLE_ROLES]}
+                roleTemplates={ROLE_TEMPLATES}
+                stores={stores}
+              />
             ) : undefined
           }
         />
@@ -104,6 +121,8 @@ export default async function UsersPage({
             selectedId={selectedId}
             days={days}
             performanceByUserId={performanceByUserId}
+            viewerIsSystemOwner={ctx.isSystemOwner}
+            stores={stores}
           />
         </Suspense>
       )}

@@ -22,7 +22,6 @@ const REQUIRED_PAGES = [
   'app/(app)/inventory/builds/new/page.tsx',
   'app/(app)/inventory/work-orders/page.tsx',
   'app/(app)/inventory/mrp/page.tsx',
-  'app/(app)/reports/dashboards/page.tsx',
   'app/(app)/customers/tickets/page.tsx',
   'app/(portal)/portal/quotes/page.tsx',
   'app/(portal)/portal/quotes/[id]/page.tsx',

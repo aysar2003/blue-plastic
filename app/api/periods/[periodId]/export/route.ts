@@ -17,6 +17,7 @@ import {
 import { statementPicture } from '@/components/reports/figure-chart'
 import { profitAndLoss } from '@/server/reports/statements'
 import * as journalService from '@/server/services/journal.service'
+import * as organizationService from '@/server/services/organization.service'
 import * as periodService from '@/server/services/period.service'
 
 export const dynamic = 'force-dynamic'
@@ -62,6 +63,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ peri
     }
 
     const ink = parsePrintInk(url.searchParams.get('ink'))
+    const template = await organizationService.getPrintTemplate(ctx, url.searchParams.get('paper'))
     const payload: MonthExport = {
       org: { ...ctx.organization, tradingName: ctx.organization.name },
       label: monthTitle(period.periodNumber, period.startDate),
@@ -74,6 +76,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ peri
       net,
       rows: journals.rows,
       ink,
+      accent: template.accent,
+      paperStyle: template.paperStyle,
     }
 
     const slug = payload.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

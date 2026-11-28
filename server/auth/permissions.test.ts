@@ -122,9 +122,16 @@ describe('permission matrix', () => {
   })
 
   it('keeps user management to admins and the owner', () => {
+    expect(can('ADMIN', 'user:read')).toBe(true)
     expect(can('ADMIN', 'user:remove')).toBe(true)
+    expect(can('OWNER', 'user:read')).toBe(true)
+    expect(can('ACCOUNTANT', 'user:read')).toBe(false)
     expect(can('ACCOUNTANT', 'user:remove')).toBe(false)
+    expect(can('BOOKKEEPER', 'user:read')).toBe(false)
     expect(can('BOOKKEEPER', 'user:invite')).toBe(false)
+    expect(can('MANAGER', 'user:read')).toBe(false)
+    expect(can('VIEWER', 'user:read')).toBe(false)
+    expect(can('STORE_KEEPER', 'user:read')).toBe(false)
   })
 
   it('reserves master-data delete/merge for the owner unless granted in Settings', () => {

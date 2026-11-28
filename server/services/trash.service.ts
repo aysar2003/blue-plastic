@@ -684,8 +684,8 @@ function filenameFor(kind: string, name: string | null) {
 }
 
 /**
- * Rebuild the paper for a deleted record, or a short trash sheet when the
- * original form cannot be drawn. Never opens a working-books page.
+ * Rebuild the paper for a deleted record. Invoices and bills use the normal
+ * document PDF. Anything else is the stored fields only, with no delete note.
  */
 export async function renderPdf(
   ctx: OrgContext,

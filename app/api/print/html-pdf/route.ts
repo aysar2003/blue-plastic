@@ -37,11 +37,13 @@ export async function POST(request: Request) {
       const page = await browser.newPage()
       await lockPdfPageToOffline(page)
       await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 45_000 })
+      // Margins come from @page in the HTML snapshot — do not add a second
+      // Puppeteer margin or Trade/Merchant columns crush and headers overlap.
       const bytes = await page.pdf({
         printBackground: true,
         preferCSSPageSize: true,
         format: 'A4',
-        margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' },
+        margin: { top: '0', bottom: '0', left: '0', right: '0' },
       })
       const filename = sanitizeFilename(body.filename) || 'pack.pdf'
       return new NextResponse(new Uint8Array(bytes), {

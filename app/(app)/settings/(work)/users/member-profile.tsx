@@ -236,8 +236,10 @@ export function MemberProfile({
           name={member.name}
           initialRole={member.role}
           initialPermissions={member.permissionsOverride}
+          initialStoreIds={member.storeIds}
           roles={roles}
           roleTemplates={roleTemplates}
+          stores={[]}
         />
       ) : null}
     </div>

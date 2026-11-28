@@ -63,7 +63,7 @@ function companyHint(row: SystemUserRow) {
       ? `Portal · ${row.portalCompanies[0].name}`
       : 'Customer portal'
   }
-  if (row.kind === 'platform') return 'Platform · needed'
+  if (row.kind === 'platform') return 'Console · system owner'
   return 'No company'
 }
 
@@ -163,14 +163,24 @@ export function SystemUsersWorkspace({
 
   const sectionCopy =
     section === 'all'
-      ? 'Every login on this installation — platform, company staff, unused, and portal.'
+      ? 'Grouped below: Console first, then company staff, unused, and portal.'
       : section === 'platform'
-        ? 'Installation owners you use to run the platform. Needed — they are not company staff jobs.'
+        ? 'Console system owners who run this installation — not company staff jobs.'
         : section === 'staff'
           ? 'People invited into one or more companies.'
           : section === 'unused'
             ? 'Logins with no company left. Safe to delete if you do not need them.'
             : 'Customer portal logins — managed under Customers, not company staff.'
+
+  const groupedAll = useMemo(() => {
+    if (section !== 'all') return null
+    return [
+      { key: 'platform' as const, title: 'Console', hint: 'System owner — not company staff', rows: filtered.filter((row) => row.kind === 'platform') },
+      { key: 'staff' as const, title: 'Company staff', hint: null, rows: filtered.filter((row) => row.kind === 'staff') },
+      { key: 'orphan' as const, title: 'Unused', hint: null, rows: filtered.filter((row) => row.kind === 'orphan') },
+      { key: 'portal' as const, title: 'Portal', hint: null, rows: filtered.filter((row) => row.kind === 'portal') },
+    ].filter((group) => group.rows.length > 0)
+  }, [section, filtered])
 
   return (
     <div
@@ -212,7 +222,7 @@ export function SystemUsersWorkspace({
               {(
                 [
                   { value: 'all', label: 'All', count: counts.all },
-                  { value: 'platform', label: 'Platform', count: counts.platform },
+                  { value: 'platform', label: 'Console', count: counts.platform },
                   { value: 'staff', label: 'Company staff', count: counts.staff },
                   { value: 'unused', label: 'Unused', count: counts.unused },
                   { value: 'portal', label: 'Portal', count: counts.portal },
@@ -256,74 +266,41 @@ export function SystemUsersWorkspace({
                     ? 'No logins yet.'
                     : 'No logins in this group.'}
               </li>
-            ) : (
-              filtered.map((row) => {
-                const active = row.id === selectedId
-                return (
-                  <li key={row.id}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      onClick={() => selectUser(row.id)}
-                      className={cn(
-                        'group flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-all duration-200',
-                        active
-                          ? 'bg-primary/12 shadow-[inset_3px_0_0_0_var(--primary)] ring-1 ring-primary/35'
-                          : 'hover:bg-background/40',
-                      )}
+            ) : groupedAll ? (
+              groupedAll.map((group, groupIndex) => (
+                <li key={group.key} className="list-none" role="presentation">
+                  <ul className="space-y-1">
+                    <li
+                      className={cn('px-2.5 pb-0.5', groupIndex === 0 ? 'pt-1' : 'pt-3')}
+                      role="presentation"
                     >
-                      <span className="relative">
-                        <Avatar className={memberAvatarClass('sm')} style={memberAvatarStyle(row.name)}>
-                          <AvatarFallback
-                            className="bg-transparent text-inherit"
-                            style={memberAvatarStyle(row.name)}
-                          >
-                            {memberInitials(row.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span
-                          title={row.presenceLabel}
-                          className={cn(
-                            'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[color-mix(in_oklab,var(--card)_90%,black)]',
-                            presenceDotClass(row.online),
-                          )}
-                        />
-                        {row.kind === 'platform' ? (
-                          <span className="absolute -left-0.5 -top-0.5 flex size-2.5 items-center justify-center rounded-full bg-primary ring-2 ring-[color-mix(in_oklab,var(--card)_90%,black)]">
-                            <ShieldIcon className="size-1.5 text-primary-foreground" />
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5">
-                          <span className="truncate text-[0.875rem] font-semibold tracking-tight">
-                            {row.name}
-                          </span>
-                          {row.isSelf ? (
-                            <span className="rounded bg-background/50 px-1 py-px text-[0.6rem] font-medium text-muted-foreground uppercase">
-                              you
-                            </span>
-                          ) : null}
-                          {row.online ? (
-                            <span className="rounded bg-emerald-500/15 px-1 py-px text-[0.6rem] font-semibold tracking-wide text-emerald-600 uppercase dark:text-emerald-400">
-                              online
-                            </span>
-                          ) : null}
-                          {row.kind === 'platform' ? (
-                            <span className="rounded bg-primary/15 px-1 py-px text-[0.6rem] font-semibold text-primary uppercase">
-                              needed
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                          {companyHint(row)} · {row.lastActiveLabel}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })
+                      <p className="text-[0.65rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                        {group.title}
+                      </p>
+                      {group.hint ? (
+                        <p className="mt-0.5 text-[0.65rem] text-muted-foreground">{group.hint}</p>
+                      ) : null}
+                    </li>
+                    {group.rows.map((row) => (
+                      <SystemUserListItem
+                        key={row.id}
+                        row={row}
+                        active={row.id === selectedId}
+                        onSelect={() => selectUser(row.id)}
+                      />
+                    ))}
+                  </ul>
+                </li>
+              ))
+            ) : (
+              filtered.map((row) => (
+                <SystemUserListItem
+                  key={row.id}
+                  row={row}
+                  active={row.id === selectedId}
+                  onSelect={() => selectUser(row.id)}
+                />
+              ))
             )}
           </ul>
         </div>
@@ -352,12 +329,87 @@ export function SystemUsersWorkspace({
               </div>
               <p className="text-base font-semibold tracking-tight">Select a login</p>
               <p className="max-w-xs text-sm text-muted-foreground">
-                Platform logins stay separate. Unused logins can be cleaned up in one step.
+                Console system owners stay separate from company staff. Unused logins can be cleaned up in one step.
               </p>
             </div>
           )}
         </div>
       </div>
     </div>
+  )
+}
+
+function SystemUserListItem({
+  row,
+  active,
+  onSelect,
+}: {
+  row: SystemUserRow
+  active: boolean
+  onSelect: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        role="option"
+        aria-selected={active}
+        onClick={onSelect}
+        className={cn(
+          'group flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-all duration-200',
+          active
+            ? 'bg-primary/12 shadow-[inset_3px_0_0_0_var(--primary)] ring-1 ring-primary/35'
+            : 'hover:bg-background/40',
+        )}
+      >
+        <span className="relative">
+          <Avatar className={memberAvatarClass('sm')} style={memberAvatarStyle(row.name)}>
+            <AvatarFallback
+              className="bg-transparent text-inherit"
+              style={memberAvatarStyle(row.name)}
+            >
+              {memberInitials(row.name)}
+            </AvatarFallback>
+          </Avatar>
+          <span
+            title={row.presenceLabel}
+            className={cn(
+              'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[color-mix(in_oklab,var(--card)_90%,black)]',
+              presenceDotClass(row.online),
+            )}
+          />
+          {row.kind === 'platform' ? (
+            <span className="absolute -left-0.5 -top-0.5 flex size-2.5 items-center justify-center rounded-full bg-primary ring-2 ring-[color-mix(in_oklab,var(--card)_90%,black)]">
+              <ShieldIcon className="size-1.5 text-primary-foreground" />
+            </span>
+          ) : null}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[0.875rem] font-semibold tracking-tight">
+              {row.name}
+            </span>
+            {row.isSelf ? (
+              <span className="rounded bg-background/50 px-1 py-px text-[0.6rem] font-medium text-muted-foreground uppercase">
+                you
+              </span>
+            ) : null}
+            {row.online ? (
+              <span className="rounded bg-emerald-500/15 px-1 py-px text-[0.6rem] font-semibold tracking-wide text-emerald-600 uppercase dark:text-emerald-400">
+                online
+              </span>
+            ) : null}
+            {row.kind === 'platform' ? (
+              <span className="rounded bg-primary/15 px-1 py-px text-[0.6rem] font-semibold text-primary uppercase">
+                console
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {companyHint(row)} · {row.lastActiveLabel}
+          </span>
+        </span>
+      </button>
+    </li>
   )
 }

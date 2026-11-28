@@ -40,6 +40,8 @@ describe('document template', () => {
     expect(template.footerNote).toContain('Kismaayo')
     expect(template.footerLayout).toBe('band')
     expect(parseDocumentTemplate({ paperStyle: 'trade' }).paperStyle).toBe('trade')
+    expect(parseDocumentTemplate({ paperStyle: 'bubble' }).paperStyle).toBe('bubble')
+    expect(parseDocumentTemplate({ paperStyle: 'wave' }).paperStyle).toBe('wave')
     expect(parseDocumentTemplate({ paperStyle: 'nope' }).paperStyle).toBe('merchant')
     expect(parseDocumentTemplate({ footerLayout: 'nope' }).footerLayout).toBe('side')
   })

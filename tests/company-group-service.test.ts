@@ -80,6 +80,7 @@ async function ownerCtx(): Promise<OrgContext | null> {
     canConnect: true,
     systemOwnerBreakGlass: false,
     portalCustomerId: null,
+      allowedStoreIds: null,
     features: DEFAULT_FEATURE_FLAGS,
     organization: { ...orgFields, hasLogo: Boolean(logoStorageKey) },
     user: { ...owner, loginAt: null, hasDeskPin: false },

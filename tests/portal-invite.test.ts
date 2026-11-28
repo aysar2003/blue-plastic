@@ -153,6 +153,7 @@ live('portal invite dual-mode (live db)', () => {
       canConnect: false,
       systemOwnerBreakGlass: false,
       portalCustomerId: null,
+      allowedStoreIds: null,
       features: { ...DEFAULT_FEATURE_FLAGS, enableCustomerPortal: true },
       organization: { ...orgFields, hasLogo: Boolean(logoStorageKey) },
       user: { ...staff, loginAt: null, hasDeskPin: false },

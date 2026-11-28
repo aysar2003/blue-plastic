@@ -1,7 +1,12 @@
+import { type DocumentTemplate } from '@/lib/document-template'
+import { merchantAccent, merchantPdfLetterhead } from '@/lib/merchant-pdf'
 import { buildTextPdf, PDF_PAGE, type PdfRow } from '@/lib/pdf-text'
 
 export function renderReportCardPdf(input: {
   orgName: string
+  orgAddress?: string[]
+  orgPhone?: string | null
+  orgEmail?: string | null
   studentName: string
   admissionNumber: string | null
   programName: string
@@ -23,15 +28,24 @@ export function renderReportCardPdf(input: {
       rows: { name: string; score: string; max: string }[]
     }[]
   }[]
+  template?: DocumentTemplate | null
 }): Uint8Array {
   const rows: PdfRow[] = [
-    { size: 16, runs: [{ text: input.orgName, bold: true }] },
+    ...merchantPdfLetterhead({
+      orgName: input.orgName,
+      orgAddress: input.orgAddress,
+      orgPhone: input.orgPhone,
+      orgEmail: input.orgEmail,
+      accent: merchantAccent(input.template),
+    }),
     { size: 12, runs: [{ text: 'Student report card', bold: true }] },
     {
       runs: [
-        { text: input.studentName, bold: true },
         {
-          text: input.admissionNumber ? ` · Adm ${input.admissionNumber}` : '',
+          text: input.admissionNumber
+            ? `${input.studentName} · Adm ${input.admissionNumber}`
+            : input.studentName,
+          bold: true,
         },
       ],
     },
@@ -41,9 +55,10 @@ export function renderReportCardPdf(input: {
     },
     {
       runs: [
-        { text: `Overall ${input.overallAverage} (${input.overallHorn})` },
         {
-          text: input.classRank ? ` · Rank ${input.classRank}` : '',
+          text: input.classRank
+            ? `Overall ${input.overallAverage} (${input.overallHorn}) · Rank ${input.classRank}`
+            : `Overall ${input.overallAverage} (${input.overallHorn})`,
         },
       ],
     },
@@ -61,8 +76,11 @@ export function renderReportCardPdf(input: {
     })
     rows.push({
       runs: [
-        { text: `${block.average} (${block.horn})` },
-        { text: block.rank ? ` · Rank ${block.rank}` : '' },
+        {
+          text: block.rank
+            ? `${block.average} (${block.horn}) · Rank ${block.rank}`
+            : `${block.average} (${block.horn})`,
+        },
       ],
     })
     for (const subject of block.subjects) {

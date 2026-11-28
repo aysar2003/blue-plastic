@@ -79,8 +79,9 @@ const FLOWS: { title: string; steps: { text: string; href?: string }[] }[] = [
     steps: [
       { text: 'A bill is something owed. An expense is something already paid.', href: '/purchases/bills/new' },
       { text: 'Enter costs as categories (rent, fuel) and goods as items. A bill can carry both; only item lines move stock.', href: '/purchases/bills/new' },
+      { text: 'Wrong price on a posted bill: open it → Edit → change rates → Save and close (like QuickBooks). Quantity stays; cost and AP update. Remove any payment first if Edit is hidden.', href: '/purchases/bills' },
       { text: 'Pay bills from the bill payments screen, one payment across as many bills as you like.', href: '/bill-payments/new' },
-      { text: 'A vendor credit reduces what you owe, and is applied the same way a payment is.', href: '/purchases/vendor-credits/new' },
+      { text: 'A vendor credit reduces what you owe, and is applied the same way a payment is — use it for a supplier credit note, not as a substitute for fixing the original bill rates.', href: '/purchases/vendor-credits/new' },
     ],
   },
   {

@@ -526,7 +526,7 @@ export function SystemUserPanel({
                 </div>
               ) : user.kind === 'platform' ? (
                 <p className="text-sm text-muted-foreground">
-                  Platform login you need to run this installation. Kept separate from company staff.
+                  Console · system owner — runs this installation. Kept separate from company staff.
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">

@@ -1,6 +1,8 @@
+import { letterheadOf } from '@/lib/letterhead'
 import { renderReportCardPdf } from '@/server/reports/report-card-pdf'
 import { requireOrgContext } from '@/server/auth/context'
 import { isAppError } from '@/server/errors'
+import * as organizationService from '@/server/services/organization.service'
 import * as sis from '@/server/services/school-sis.service'
 
 export async function GET(
@@ -28,8 +30,13 @@ export async function GET(
       : null
   const primaryRank = card.classes[0]?.classRank ?? null
 
+  const company = letterheadOf(ctx.organization)
+  const template = await organizationService.getPrintTemplate(ctx)
   const bytes = renderReportCardPdf({
-    orgName: ctx.organization.name,
+    orgName: company.name,
+    orgAddress: company.address ? [company.address] : [],
+    orgPhone: company.phone,
+    orgEmail: company.email,
     studentName: card.enrollment.studentName,
     admissionNumber: card.enrollment.admissionNumber ?? null,
     programName: card.enrollment.programName,
@@ -56,6 +63,7 @@ export async function GET(
         })),
       })),
     })),
+    template,
   })
 
   const filename = `report-card-${card.enrollment.studentName.replace(/[^\w.-]+/g, '_')}.pdf`

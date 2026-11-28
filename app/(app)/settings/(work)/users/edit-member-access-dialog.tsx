@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { NativeSelect } from '@/components/ui/native-select'
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/roles'
 import { updateMemberAccess } from './actions'
+import { StoreLimitPicker, type StoreOption } from './store-limit-picker'
 
 type AccessMode = 'preset' | 'apps'
 
@@ -20,8 +21,10 @@ export function EditMemberAccessDialog({
   name,
   initialRole,
   initialPermissions,
+  initialStoreIds = [],
   roles,
   roleTemplates,
+  stores,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -29,8 +32,10 @@ export function EditMemberAccessDialog({
   name: string
   initialRole: string
   initialPermissions: string[]
+  initialStoreIds?: string[]
   roles: string[]
   roleTemplates: Record<string, string[]>
+  stores: StoreOption[]
 }) {
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -45,8 +50,10 @@ export function EditMemberAccessDialog({
           : (roleTemplates[initialRole] ?? []),
       ),
   )
+  const [storeIds, setStoreIds] = useState<string[]>(initialStoreIds)
 
   const count = useMemo(() => selected.size, [selected])
+  const effectiveRole = mode === 'apps' ? 'CUSTOM' : role
 
   function applyTemplate(nextRole: string) {
     setRole(nextRole)
@@ -59,6 +66,7 @@ export function EditMemberAccessDialog({
         membershipId,
         role: mode === 'apps' ? 'CUSTOM' : role,
         permissionsOverride: mode === 'apps' ? [...selected] : [],
+        storeIds,
       })
       if (!result.ok) {
         toast.error(result.error.message)
@@ -156,6 +164,13 @@ export function EditMemberAccessDialog({
               <PermissionMatrix selected={selected} onChange={setSelected} disabled={pending} />
             </div>
           )}
+
+          <StoreLimitPicker
+            stores={stores}
+            role={effectiveRole}
+            selected={storeIds}
+            onChange={setStoreIds}
+          />
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

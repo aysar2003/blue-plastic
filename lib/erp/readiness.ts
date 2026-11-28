@@ -154,7 +154,7 @@ export const ERP_LAYERS: readonly ErpLayer[] = [
     title: 'Reporting / close',
     status: 'complete',
     nextPhase: null,
-    note: 'Statements, packs, dashboards, snapshots (32), close pack/gates (33). Not a warehouse.',
+    note: 'Statements, packs, snapshots (32), close pack/gates (33). Not a warehouse.',
   },
   {
     id: 'L9',

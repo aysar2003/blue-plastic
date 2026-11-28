@@ -5,16 +5,41 @@ import type { JournalSourceType } from '@prisma/client'
 import { JOURNAL_SOURCE_LABELS } from '@/lib/accounting-labels'
 import { MONTHS } from '@/lib/constants'
 import { formatDate, formatTransactionDate, toCalendarDate } from '@/lib/date'
+import { DEFAULT_DOCUMENT_TEMPLATE, type PaperStyle } from '@/lib/document-template'
 import { letterheadOf, type LetterheadSource } from '@/lib/letterhead'
 import { formatMoney } from '@/lib/money'
-import { ODOO_PDF } from '@/lib/odoo-brand'
-import { buildTextPdf, type PdfRow } from '@/lib/pdf-text'
+import { hexToPdfRgb } from '@/lib/merchant-pdf'
+import { approxWidth, buildTextPdf, type PdfRow, type PdfRgb } from '@/lib/pdf-text'
 import type { PrintInk } from '@/lib/print-ink'
 import type { JournalRow } from '@/server/services/journal.service'
 
 const PDF_WIDTH = 792
 const PDF_HEIGHT = 612
-const COLUMNS = [36, 100, 168, 330, 430, 520, 690]
+const LEFT = 36
+const RIGHT = PDF_WIDTH - 36
+const GUTTER = 8
+const CELL = 8
+/**
+ * Landscape columns: Entry, Date, Description, Source, Document, Customer, Amount.
+ * The date column is wide enough for "Oct 19, 2026, 12:31 PM" so it cannot run
+ * into the description. Widths sum to the content width (720).
+ */
+const WIDTHS = [58, 124, 154, 112, 76, 116, 80]
+
+function columnX(index: number) {
+  let x = LEFT
+  for (let i = 0; i < index; i++) x += WIDTHS[i]!
+  return x
+}
+
+/** Keep a cell inside its column. Overflow becomes an ellipsis instead of covering the next cell. */
+function fit(text: string, column: number, bold = false) {
+  const room = Math.max(12, WIDTHS[column]! - GUTTER)
+  if (approxWidth(text, CELL, bold) <= room) return text
+  let end = text.length
+  while (end > 0 && approxWidth(`${text.slice(0, end)}...`, CELL, bold) > room) end -= 1
+  return `${text.slice(0, end)}...`
+}
 
 export type MonthExport = {
   org: LetterheadSource & { tradingName?: string | null }
@@ -28,6 +53,9 @@ export type MonthExport = {
   net: string | null
   rows: JournalRow[]
   ink?: PrintInk
+  /** Same accent and sheet as Settings → Templates, so this PDF matches the rest. */
+  accent?: string
+  paperStyle?: PaperStyle
 }
 
 export function monthTitle(periodNumber: number, start: Date) {
@@ -47,90 +75,97 @@ export function companyHeader(org: LetterheadSource & { tradingName?: string | n
   return lines
 }
 
+const INK: PdfRgb = [0.12, 0.16, 0.2]
+const MUTED: PdfRgb = [0.36, 0.42, 0.48]
+const WHITE: PdfRgb = [1, 1, 1]
+const PAGE_RIGHT = RIGHT
+
 export function renderMonthPdf(input: MonthExport): Uint8Array {
   const money = (value: string) => formatMoney(value, input.currency)
   const header: PdfRow[] = []
-  const centre = (text: string, options: { bold?: boolean; size?: number; height?: number } = {}) => {
-    header.push({
-      size: options.size ?? 10,
-      height: options.height ?? 13,
-      runs: [{ text, align: 'center', bold: options.bold }],
-    })
-  }
-
+  const accent = hexToPdfRgb(input.accent || DEFAULT_DOCUMENT_TEMPLATE.accent)
+  const trade = input.paperStyle === 'trade'
   const [name, ...rest] = companyHeader(input.org)
+
   header.push({
-    size: 14,
-    height: 26,
-    fill: ODOO_PDF.purple,
-    fillInset: 0,
-    runs: [{ text: name ?? input.org.name, align: 'center', bold: true, color: [1, 1, 1] }],
+    size: 16,
+    height: 22,
+    runs: [{ text: name ?? input.org.name, x: 36, bold: true, color: accent }],
   })
   for (const line of rest) {
     header.push({
-      size: 9,
-      height: 12,
-      fill: ODOO_PDF.purple,
-      fillInset: 0,
-      runs: [{ text: line, align: 'center', color: [1, 1, 1] }],
+      size: 8,
+      height: 11,
+      runs: [{ text: line, x: PAGE_RIGHT, align: 'right', color: MUTED }],
     })
   }
   header.push({
     size: 12,
-    height: 20,
-    fill: ODOO_PDF.purple,
-    fillInset: 0,
-    runs: [{ text: input.label, align: 'center', bold: true, color: [1, 1, 1] }],
+    height: 18,
+    runs: [{ text: input.label, x: 36, bold: true, color: INK }],
   })
   header.push({
     size: 9,
-    height: 14,
-    fill: ODOO_PDF.purple,
-    fillInset: 0,
-    runs: [
-      {
-        text: `${formatDate(input.from)} to ${formatDate(input.to)}`,
-        align: 'center',
-        color: [1, 1, 1],
-      },
-    ],
+    height: 13,
+    runs: [{ text: `${formatDate(input.from)} to ${formatDate(input.to)}`, x: 36, color: MUTED }],
   })
   if (input.income && input.expenses && input.net) {
-    centre(`Income ${input.income}    Expenses ${input.expenses}    Net income ${input.net}`, {
-      bold: true,
+    header.push({
       size: 9,
-      height: 16,
+      height: 14,
+      runs: [
+        {
+          text: `Income ${input.income}    Expenses ${input.expenses}    Net income ${input.net}`,
+          x: 36,
+          bold: true,
+          color: INK,
+        },
+      ],
     })
   }
   header.push({ height: 6, runs: [] })
+  const headings = ['Entry', 'Date', 'Description', 'Source', 'Document', 'Customer / vendor', 'Amount']
   header.push({
     size: 8,
     height: 14,
-    fill: ODOO_PDF.purpleSoft,
+    fill: trade ? undefined : accent,
     fillInset: 24,
-    runs: ['Entry', 'Date', 'Description', 'Source', 'Document', 'Customer / vendor', 'Amount'].map(
-      (label, index) => ({
-        text: label,
-        x: COLUMNS[index],
+    rule: trade,
+    runs: headings.map((label, index) => {
+      const last = index === headings.length - 1
+      return {
+        text: fit(label, index, true),
+        x: last ? PAGE_RIGHT : columnX(index),
+        align: last ? ('right' as const) : ('left' as const),
         bold: true,
-        color: ODOO_PDF.purple,
-      }),
-    ),
+        color: trade ? INK : WHITE,
+      }
+    }),
   })
 
-  const body: PdfRow[] = input.rows.map((journal) => ({
-    size: 8,
-    height: 13,
-    runs: [
+  const body: PdfRow[] = input.rows.map((journal) => {
+    const cells = [
       journal.journalNumber,
       formatTransactionDate(toCalendarDate(journal.date), journal.postedAt, input.timeZone || 'UTC'),
-      clip(journal.memo ?? '', 28),
+      journal.memo ?? '',
       JOURNAL_SOURCE_LABELS[journal.sourceType as JournalSourceType] ?? journal.sourceType,
       journal.source.number ?? '',
-      clip(journal.source.partyName ?? '', 22),
+      journal.source.partyName ?? '',
       money(journal.total),
-    ].map((text, index) => ({ text, x: COLUMNS[index] })),
-  }))
+    ]
+    return {
+      size: CELL,
+      height: 13,
+      runs: cells.map((text, index) => {
+        const last = index === cells.length - 1
+        return {
+          text: fit(text, index),
+          x: last ? PAGE_RIGHT : columnX(index),
+          align: last ? ('right' as const) : ('left' as const),
+        }
+      }),
+    }
+  })
 
   if (body.length === 0) {
     body.push({ size: 9, height: 16, runs: [{ text: 'Nothing posted in this month.', x: 36 }] })
@@ -173,6 +208,3 @@ export async function renderMonthWorkbook(input: MonthExport): Promise<Uint8Arra
   })
 }
 
-function clip(value: string, length: number) {
-  return value.length > length ? `${value.slice(0, length - 3)}...` : value
-}

@@ -60,5 +60,6 @@ export async function requireApiKeyContext(
     canConnect: false,
     systemOwnerBreakGlass: false,
     portalCustomerId: null,
+    allowedStoreIds: null,
   }
 }

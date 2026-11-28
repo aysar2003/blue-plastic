@@ -5,6 +5,7 @@ import { KeyRoundIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { EditMemberAccessDialog } from './edit-member-access-dialog'
+import type { StoreOption } from './store-limit-picker'
 
 /** Primary control to open/close apps and change role for one member. */
 export function ManageAccessButton({
@@ -12,15 +13,19 @@ export function ManageAccessButton({
   role,
   name,
   permissionsOverride,
+  storeIds = [],
   roles,
   roleTemplates,
+  stores = [],
 }: {
   membershipId: string
   role: string
   name: string
   permissionsOverride: string[]
+  storeIds?: string[]
   roles: string[]
   roleTemplates: Record<string, string[]>
+  stores?: StoreOption[]
 }) {
   const [open, setOpen] = useState(false)
 
@@ -37,8 +42,10 @@ export function ManageAccessButton({
         name={name}
         initialRole={role}
         initialPermissions={permissionsOverride}
+        initialStoreIds={storeIds}
         roles={roles}
         roleTemplates={roleTemplates}
+        stores={stores}
       />
     </>
   )

@@ -42,7 +42,12 @@ export function TemplateForm({ template, canEdit }: { template: DocumentTemplate
   const [draftLook, setDraftLook] = useState<TemplateLook | null>(null)
   const e = state.fieldErrors
   const editing = canEdit
-  const previewKind = draft.paperStyle === 'trade' ? 'trade' : 'document'
+  const previewKind =
+    draft.paperStyle === 'trade'
+      ? 'trade'
+      : draft.paperStyle === 'merchant'
+        ? 'document'
+        : draft.paperStyle
   const lookKey = templateLookStorageKey(DOCUMENT_LOOK_CATALOG, draft.paperStyle)
 
   useEffect(() => {
@@ -219,30 +224,65 @@ export function TemplateForm({ template, canEdit }: { template: DocumentTemplate
                 />
               </Field>
 
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">Paper</legend>
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-medium">Document layout</legend>
                 <p className="text-xs text-muted-foreground">
-                  Invoices and purchase orders print on the sheet you pick. Save to use it.
+                  Pick one sheet for invoices, bills, and purchase orders — same place as Odoo
+                  Configure Document Layout. Save to use it company-wide.
                 </p>
                 <input type="hidden" name="paperStyle" value={draft.paperStyle} />
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {PAPER_STYLE_OPTIONS.map((option) => {
-                    const selected = draft.paperStyle === option.id
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        disabled={!editing}
-                        onClick={() => setDraft({ ...draft, paperStyle: option.id })}
-                        className={`rounded-lg border px-3 py-2 text-left ${
-                          selected ? 'border-primary bg-primary/5' : 'border-border bg-card'
-                        }`}
-                      >
-                        <span className="block text-sm font-medium">{option.label}</span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">{option.blurb}</span>
-                      </button>
-                    )
-                  })}
+                <div className="space-y-2">
+                  <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground">
+                    SOM papers
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {PAPER_STYLE_OPTIONS.filter((option) => option.group === 'som').map((option) => {
+                      const selected = draft.paperStyle === option.id
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          disabled={!editing}
+                          onClick={() => setDraft({ ...draft, paperStyle: option.id })}
+                          className={`rounded-lg border px-3 py-2 text-left ${
+                            selected ? 'border-primary bg-primary/5' : 'border-border bg-card'
+                          }`}
+                        >
+                          <span className="block text-sm font-medium">{option.label}</span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">{option.blurb}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Odoo layouts
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {PAPER_STYLE_OPTIONS.filter((option) => option.group === 'odoo').map((option) => {
+                      const selected = draft.paperStyle === option.id
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          disabled={!editing}
+                          onClick={() => setDraft({ ...draft, paperStyle: option.id })}
+                          className={`rounded-lg border px-3 py-2 text-left ${
+                            selected ? 'border-primary bg-primary/5' : 'border-border bg-card'
+                          }`}
+                        >
+                          <TemplateLayoutPreview
+                            kind={option.id}
+                            accent={draft.accent}
+                            className="mb-2 h-14"
+                          />
+                          <span className="block text-sm font-medium">{option.label}</span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">{option.blurb}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </fieldset>
 
@@ -390,7 +430,9 @@ export function TemplateForm({ template, canEdit }: { template: DocumentTemplate
           {draftLook ? (
             <TemplateLookEditor
               layoutId={previewKind}
-              layoutLabel={draft.paperStyle === 'trade' ? 'Trade' : 'Invoice'}
+              layoutLabel={
+                PAPER_STYLE_OPTIONS.find((option) => option.id === draft.paperStyle)?.label ?? 'Invoice'
+              }
               look={draftLook}
               onChange={setDraftLook}
               onReset={() => {

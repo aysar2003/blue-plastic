@@ -83,6 +83,23 @@ export const ASSIGNABLE_ROLES: Role[] = [
 ]
 
 /**
+ * Roles that should be limited to assigned stores (invite requires ≥1 store).
+ * Empty `Membership.storeIds` still means unrestricted for legacy rows.
+ */
+export const STORE_SCOPED_ROLES: ReadonlySet<Role> = new Set([
+  'STORE_KEEPER',
+  'CASHIER',
+  'POS_SUPERVISOR',
+])
+
+export function isStoreScopedRole(role: Role): boolean {
+  return STORE_SCOPED_ROLES.has(role)
+}
+
+/** Owner / Admin always see every store, even if storeIds were set by mistake. */
+export const STORE_UNRESTRICTED_ROLES: ReadonlySet<Role> = new Set(['OWNER', 'ADMIN'])
+
+/**
  * Company roles that post documents immediately when approvals are on
  * (no PENDING_APPROVAL inbox). Also may self-approve when they are a checker.
  */

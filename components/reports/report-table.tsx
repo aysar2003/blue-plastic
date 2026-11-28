@@ -1,6 +1,11 @@
 'use client'
 
-import { InteractiveGrid, type InteractiveColumn, type InteractiveRow } from '@/components/data/interactive-grid'
+import {
+  InteractiveGrid,
+  type InteractiveColumn,
+  type InteractiveRow,
+  type InteractiveTotalGroup,
+} from '@/components/data/interactive-grid'
 import type { ReportColumn, ReportTable as ReportTableData } from '@/server/reports/catalogue'
 
 /**
@@ -19,11 +24,16 @@ export function ReportTable({
   currency,
   timeZone = 'UTC',
   storageKey,
+  totalGroups,
+  rowTotalGroup,
 }: {
   table: ReportTableData
   currency: string
   timeZone?: string
   storageKey?: string
+  /** Split footers (e.g. Sales / Purchases) recomputed when Find filters. */
+  totalGroups?: InteractiveTotalGroup[]
+  rowTotalGroup?: (row: ReportTableData['rows'][number]) => string | undefined
 }) {
   if (table.rows.length === 0) {
     return (
@@ -44,10 +54,13 @@ export function ReportTable({
 
   const rows: InteractiveRow[] = table.rows.map((row, index) => {
     const drill = row.href ?? Object.values(row.cellHrefs ?? {}).find(Boolean) ?? null
+    const type = row.cells.type ?? ''
+    const skipTicket = typeof type === 'string' && type.startsWith('Store ticket')
     return {
       id: drill ? `${drill}#${index}` : `${index}`,
       emphasis: row.emphasis,
-      excludeFromTotal: row.emphasis,
+      excludeFromTotal: row.emphasis || skipTicket,
+      totalGroup: rowTotalGroup?.(row),
       className: row.emphasis ? 'bg-muted/40' : undefined,
       cells: Object.fromEntries(
         table.columns.map((column) => {
@@ -61,16 +74,18 @@ export function ReportTable({
     }
   })
 
-  const explicit = table.totals
-    ? [
-        {
-          id: 'totals',
-          cells: Object.fromEntries(
-            table.columns.map((column) => [column.key, { value: table.totals?.[column.key] ?? null }]),
-          ),
-        },
-      ]
-    : []
+  const groups = totalGroups ?? []
+  const explicit =
+    !groups.length && table.totals
+      ? [
+          {
+            id: 'totals',
+            cells: Object.fromEntries(
+              table.columns.map((column) => [column.key, { value: table.totals?.[column.key] ?? null }]),
+            ),
+          },
+        ]
+      : []
 
   const grouped = table.rows.some((row) => row.emphasis)
 
@@ -81,7 +96,8 @@ export function ReportTable({
       rows={rows}
       currency={currency}
       timeZone={timeZone}
-      showTotal={!table.totals && !grouped}
+      showTotal={!table.totals && !grouped && groups.length === 0}
+      totalGroups={groups}
       customizable
       searchable
       searchPlaceholder="Find customer, item, number…"

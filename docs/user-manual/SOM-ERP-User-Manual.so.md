@@ -127,9 +127,9 @@ Isticmaal [Bill payments](/bill-payments/new): hal payment waxay xalli kartaa bi
 2. Marka ay timaado, isticmaal **Delivery** / receive si tiradu ugu ekaato dalabka.
 3. Geli **Bill** ee invoice-ka vendor; ku xidh PO marka systemku bixiyo si tirada dalabku run ahaantii u sii ahaato.
 
-### Khalad caadi ah
+### Qiimo qalad ah bill posted ah (sida QuickBooks)
 
-Beddelka lacagaha bill posted ah waa la diidaa. Void/delete (service-ku wuxuu ka saaraa journal iyo kayd) ama geli vendor credit — ha sameynin bill labaad oo kaydka laba jeer tiriyo.
+Fur bill-ka → **Edit** → beddel qiimaha → **Save and close**. Systemku wuxuu reverse + dib u post-gareeyaa (tirada kaydka isma beddelo; cost waa la saxaa). Haddii payment/credit lagu dabaqay, marka hore ka saar. Ha gelin bill labaad oo isla alaabta ah.
 
 
 ---

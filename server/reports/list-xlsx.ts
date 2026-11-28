@@ -32,12 +32,12 @@ export const XLSX_LOOK = {
 /** VIP champagne letterhead for Luxury System look exports. */
 export const XLSX_LOOK_LUXURY = {
   brand: 'FFC4A574',
-  brandSoft: 'FFF3EEE6',
+  brandSoft: 'FFF3F4F6',
   ink: 'FF2A2118',
   muted: 'FF6B5A45',
-  line: 'FFD4C4A8',
-  grid: 'FFE8DCC8',
-  stripe: 'FFFBF7F0',
+  line: 'FFE5E7EB',
+  grid: 'FFE5E7EB',
+  stripe: 'FFFFFFFF',
   /** Espresso type on the gold band (not cream-on-gold). */
   white: 'FF0A090C',
   font: 'Calibri',

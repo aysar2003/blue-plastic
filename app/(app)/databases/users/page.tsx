@@ -89,7 +89,7 @@ export default async function SystemUsersPage({
 
     const kindLabel =
       kind === 'platform'
-        ? 'Platform login · needed'
+        ? 'Console · system owner'
         : kind === 'staff'
           ? 'Company staff'
           : kind === 'portal'
@@ -171,7 +171,7 @@ export default async function SystemUsersPage({
     <div className="space-y-5">
       <PageHeader
         title="System users"
-        description="Manage platform logins, company staff, unused leftovers, and portal access — assign to a company, force sign-out, reset password, or clean up."
+        description="Console system owners stay separate from company staff. Manage unused leftovers and portal access here too."
       />
       <p className="-mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <Link href="/settings/users" className="font-medium text-primary hover:underline">
@@ -186,7 +186,7 @@ export default async function SystemUsersPage({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {(
             [
-              { label: 'Platform', value: stats.platform },
+              { label: 'Console', value: stats.platform },
               { label: 'Company staff', value: stats.staff },
               { label: 'Unused', value: stats.unused },
               { label: 'Portal', value: stats.portal },

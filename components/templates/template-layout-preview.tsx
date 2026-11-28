@@ -15,6 +15,13 @@ export type TemplatePreviewKind =
   | '58'
   | 'document'
   | 'trade'
+  | 'light'
+  | 'boxed'
+  | 'bold'
+  | 'striped'
+  | 'bubble'
+  | 'wave'
+  | 'folder'
   | 'generic'
 
 export function TemplateLayoutPreview({
@@ -73,6 +80,15 @@ export function TemplateLayoutPreview({
       {resolved === '80' || resolved === '58' ? <ReceiptMock width={resolved} tall={tall} /> : null}
       {resolved === 'document' ? <DocumentMock accent={colour} tall={tall} look={look} /> : null}
       {resolved === 'trade' ? <TradeMock tall={tall} look={look} /> : null}
+      {resolved === 'light' ||
+      resolved === 'boxed' ||
+      resolved === 'bold' ||
+      resolved === 'striped' ||
+      resolved === 'bubble' ||
+      resolved === 'wave' ||
+      resolved === 'folder' ? (
+        <OdooMock layout={resolved} accent={colour} tall={tall} />
+      ) : null}
       {resolved === 'generic' ? <GenericMock tall={tall} /> : null}
     </div>
   )
@@ -92,6 +108,13 @@ function resolveKind(kind: string): TemplatePreviewKind {
     '58',
     'document',
     'trade',
+    'light',
+    'boxed',
+    'bold',
+    'striped',
+    'bubble',
+    'wave',
+    'folder',
   ]
   return (known.includes(kind as TemplatePreviewKind) ? kind : 'generic') as TemplatePreviewKind
 }
@@ -405,6 +428,77 @@ function GenericMock({ tall }: { tall: boolean }) {
       <span className={cn('rounded bg-slate-200', tall ? 'h-3 w-1/2' : 'h-2 w-1/2')} />
       <span className={cn('rounded bg-slate-100', tall ? 'h-2 w-full' : 'h-1.5 w-full')} />
       <span className={cn('rounded bg-slate-100', tall ? 'h-2 w-4/5' : 'h-1.5 w-4/5')} />
+    </div>
+  )
+}
+
+function OdooMock({
+  layout,
+  accent,
+  tall,
+}: {
+  layout: 'light' | 'boxed' | 'bold' | 'striped' | 'bubble' | 'wave' | 'folder'
+  accent: string
+  tall: boolean
+}) {
+  const pad = tall ? 'p-3' : 'p-1.5'
+  return (
+    <div className={cn('relative flex h-full flex-col overflow-hidden bg-white', pad)}>
+      {layout === 'bubble' ? (
+        <>
+          <span
+            className="pointer-events-none absolute -left-3 -top-3 rounded-full opacity-30"
+            style={{ width: tall ? 40 : 22, height: tall ? 40 : 22, background: accent }}
+          />
+          <span
+            className="pointer-events-none absolute -bottom-4 -right-2 rounded-full opacity-25"
+            style={{ width: tall ? 48 : 26, height: tall ? 48 : 26, background: accent }}
+          />
+        </>
+      ) : null}
+      {layout === 'striped' ? (
+        <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: accent }} />
+      ) : null}
+      {layout === 'bold' ? (
+        <span
+          className={cn('mb-1 flex items-center text-white', tall ? 'h-7 px-2 text-[10px] font-bold' : 'h-3')}
+          style={{ background: accent }}
+        >
+          {tall ? 'COMPANY' : null}
+        </span>
+      ) : null}
+      {layout === 'folder' ? (
+        <span
+          className={cn('mb-1 inline-block rounded-t text-white', tall ? 'px-2 py-1 text-[9px] font-semibold' : 'h-2 w-10')}
+          style={{ background: accent }}
+        >
+          {tall ? 'Invoice' : null}
+        </span>
+      ) : null}
+      {layout === 'boxed' ? (
+        <div className={cn('mb-1 rounded border-2', tall ? 'p-2' : 'p-1')} style={{ borderColor: accent }}>
+          <span className={cn('block font-semibold', tall ? 'text-[10px]' : 'h-1.5 w-1/2 rounded bg-slate-300')} style={tall ? { color: accent } : undefined}>
+            {tall ? 'Company' : null}
+          </span>
+        </div>
+      ) : null}
+      {layout === 'light' || layout === 'wave' || layout === 'bubble' || layout === 'striped' ? (
+        <div className={cn('flex items-center justify-between', tall ? 'mb-2' : 'mb-1')}>
+          <span className={cn('rounded bg-slate-200', tall ? 'size-6' : 'size-3')} />
+          <span className={cn('font-semibold', tall ? 'text-[10px]' : 'h-1.5 w-8 rounded bg-slate-300')} style={tall ? { color: accent } : undefined}>
+            {tall ? 'INV' : null}
+          </span>
+        </div>
+      ) : null}
+      {layout === 'wave' ? (
+        <svg className={cn('mb-1 w-full', tall ? 'h-3' : 'h-1.5')} viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 8 Q30 0 60 8 T120 8 V12 H0 Z" fill={accent} opacity="0.85" />
+        </svg>
+      ) : null}
+      {layout === 'light' ? <span className={cn('block rounded', tall ? 'h-0.5' : 'h-0.5')} style={{ background: accent }} /> : null}
+      <span className={cn('mt-1 rounded bg-slate-100', tall ? 'h-2 w-full' : 'h-1 w-full')} />
+      <span className={cn('mt-0.5 rounded bg-slate-100', tall ? 'h-2 w-4/5' : 'h-1 w-3/4')} />
+      {tall ? <p className="mt-auto text-right text-[10px] font-semibold" style={{ color: accent }}>{layout}</p> : null}
     </div>
   )
 }

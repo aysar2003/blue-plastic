@@ -550,6 +550,7 @@ export async function createDueForAllOrganizations(): Promise<{
       isSystemOwner: false,
       canConnect: false,
       systemOwnerBreakGlass: false,
+      allowedStoreIds: null,
     }
 
     const result = await createDue(ctx)

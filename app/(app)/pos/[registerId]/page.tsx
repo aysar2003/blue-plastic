@@ -116,6 +116,8 @@ export default async function PosRegisterPage({ params }: Props) {
       currency={currency}
       orgId={ctx.orgId}
       orgName={ctx.organization.name}
+      hasLogo={ctx.organization.hasLogo}
+      logoVersion={ctx.organization.updatedAt.getTime()}
       usualPaymentMethodId={preferredPaymentMethodId(register.paymentMethods, useCounts)}
     />
   )

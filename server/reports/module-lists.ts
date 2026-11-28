@@ -1948,6 +1948,7 @@ const posSales: TableReport = {
   description: 'Receipts rung up at the till in the period.',
   group: 'Point of sale',
   mode: 'range',
+  filterKinds: ['customer'],
   async build(input) {
     const orders = await books(input).posOrder.findMany({
       where: {
@@ -1955,6 +1956,7 @@ const posSales: TableReport = {
         salesDocument: {
           deletedAt: null,
           date: { gte: toDate(input.range.from), lte: toDate(input.range.to) },
+          ...(input.filters?.customerId ? { customerId: input.filters.customerId } : {}),
         },
       },
       select: {

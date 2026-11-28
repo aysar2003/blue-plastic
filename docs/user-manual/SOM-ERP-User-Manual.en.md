@@ -127,9 +127,11 @@ A **Vendor credit** reduces what you owe and is applied like a payment ([Vendor 
 2. When goods arrive, use **Delivery** / receive flow so quantities match what was ordered.
 3. Enter the **Bill** for the vendor invoice; link to the PO when the system offers it so ordered counts stay honest.
 
-### Common mistake
+### Wrong price on a posted bill (QuickBooks-style)
 
-Editing a posted bill’s amounts is refused. Void/delete (service withdraws the journal and stock) or enter a vendor credit — do not invent a second bill that double-counts stock.
+Open the bill → **Edit** → change unit prices or amounts → **Save and close**.
+
+The system reverses the original journal and stock costs, then posts the corrected bill. On-hand **quantity** stays the same; **unit cost / inventory value** updates. If a payment or vendor credit is already applied, remove it first. Do **not** post a second bill for the same goods.
 
 
 ---

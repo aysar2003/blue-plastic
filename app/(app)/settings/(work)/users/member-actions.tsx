@@ -32,10 +32,12 @@ export function MemberActions({
   name,
   email,
   permissionsOverride,
+  storeIds = [],
   roles,
   roleTemplates,
   canUpdate,
   canRemove,
+  stores = [],
 }: {
   membershipId: string
   role: string
@@ -43,10 +45,12 @@ export function MemberActions({
   name: string
   email: string
   permissionsOverride: string[]
+  storeIds?: string[]
   roles: string[]
   roleTemplates: Record<string, string[]>
   canUpdate: boolean
   canRemove: boolean
+  stores?: { id: string; name: string; isOffice: boolean }[]
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -183,8 +187,10 @@ export function MemberActions({
           name={name}
           initialRole={role}
           initialPermissions={permissionsOverride}
+          initialStoreIds={storeIds}
           roles={roles}
           roleTemplates={roleTemplates}
+          stores={stores}
         />
       ) : null}
 

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { DESK_PIN_LENGTH_MESSAGE, isDeskPin } from '@/lib/desk-unlock'
 import { PERMISSIONS } from '@/lib/permissions-catalog'
+import { isStoreScopedRole } from '@/lib/roles'
 import { optionalPhone } from './auth'
 import { cuid, email, password, requiredText } from './common'
 
@@ -41,12 +42,16 @@ const permissionsOverrideSchema = z.array(permissionKey).max(PERMISSIONS.length)
  * Invite: either a ready-made role (permissionsOverride empty) or manual access
  * (role CUSTOM + at least one permission).
  */
+const storeIdsSchema = z.array(cuid).max(200).default([])
+
 export const inviteUserSchema = z
   .object({
     name: requiredText('Name', 120),
     email,
     role: assignableOrCustom,
     permissionsOverride: permissionsOverrideSchema.default([]),
+    /** Empty = all stores. Store-scoped roles need at least one. */
+    storeIds: storeIdsSchema,
     /**
      * Email delivery does not exist yet, so an invited user is created with a
      * password set by the inviter. Phase 10 replaces this with a signed invitation
@@ -62,6 +67,13 @@ export const inviteUserSchema = z
         message: 'Choose at least one permission for custom access.',
       })
     }
+    if (isStoreScopedRole(value.role) && value.storeIds.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['storeIds'],
+        message: 'Choose at least one store for this role.',
+      })
+    }
   })
 
 export type InviteUserInput = z.infer<typeof inviteUserSchema>
@@ -71,6 +83,7 @@ export const updateMemberRoleSchema = z
     membershipId: cuid,
     role: assignableOrCustom,
     permissionsOverride: permissionsOverrideSchema.default([]),
+    storeIds: storeIdsSchema,
   })
   .superRefine((value, ctx) => {
     if (value.role === 'CUSTOM' && value.permissionsOverride.length === 0) {
@@ -78,6 +91,13 @@ export const updateMemberRoleSchema = z
         code: 'custom',
         path: ['permissionsOverride'],
         message: 'Choose at least one permission for custom access.',
+      })
+    }
+    if (isStoreScopedRole(value.role) && value.storeIds.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['storeIds'],
+        message: 'Choose at least one store for this role.',
       })
     }
   })

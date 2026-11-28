@@ -15,5 +15,12 @@ export default async function PosLockPage({ params }: Props) {
   if (!(await posService.mayUseRegister(ctx, registerId))) redirect('/pos')
   await posService.registerForTerminal(ctx, registerId)
 
-  return <RegisterLockPage orgName={ctx.organization.name} registerId={registerId} />
+  return (
+    <RegisterLockPage
+      orgName={ctx.organization.name}
+      registerId={registerId}
+      hasLogo={ctx.organization.hasLogo}
+      logoVersion={ctx.organization.updatedAt.getTime()}
+    />
+  )
 }

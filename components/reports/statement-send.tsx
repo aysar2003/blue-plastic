@@ -1,6 +1,7 @@
 'use client'
 
 import { DocumentActions } from '@/components/print/document-actions'
+import type { PaperStyle } from '@/lib/document-template'
 
 /**
  * Statement toolbar — same Print / PDF / Email / WhatsApp actions as every
@@ -24,7 +25,7 @@ export function StatementSend({
   defaultSubject: string
   defaultBody: string
   whatsappPhone?: string | null
-  paperStyle?: 'merchant' | 'trade'
+  paperStyle?: PaperStyle
   canEmail?: boolean
 }) {
   return (

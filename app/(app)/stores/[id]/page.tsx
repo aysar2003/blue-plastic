@@ -100,19 +100,20 @@ export default async function StoreDashboardPage({
   if (!board) notFound()
 
   const isOffice = board.store.isOffice
-  const scope = readScope(search.scope, isOffice)
+  const canNetwork = ctx.allowedStoreIds == null
+  const scope = canNetwork ? readScope(search.scope, isOffice) : 'store'
   const network = board.network
   const office = board.storeColumns.find((store) => store.isOffice)?.id ?? null
 
   const currency = ctx.organization.baseCurrency
   const canEdit = ctx.permissions.has('item:update')
   const canAdjust = ctx.permissions.has('inventory:adjust')
-  const canCreate = ctx.permissions.has('account:create')
+  const canCreate = ctx.permissions.has('account:create') && canNetwork
   const canReceive = ctx.permissions.has('bill:read')
   const canRecordReceipt = ctx.permissions.has('bill:create')
   const canSell = ctx.permissions.has('invoice:create')
   const otherStores = network.stores.filter((store) => store.id !== id)
-  const showNetwork = scope === 'network'
+  const showNetwork = scope === 'network' && canNetwork
 
   const linkParams = {
     scope,
@@ -492,29 +493,31 @@ export default async function StoreDashboardPage({
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 rounded-md border border-border/60 p-0.5">
-          {SCOPES.map((item) => {
-            const active = scope === item.value
-            return (
-              <Link
-                key={item.value}
-                href={hrefFor(id, {
-                  scope: item.value,
-                  view,
-                  q: q || undefined,
-                  sort: sort.sort,
-                  dir: sort.dir,
-                })}
-                className={cn(
-                  'rounded-sm px-2.5 py-1 text-sm transition-colors',
-                  active ? 'bg-secondary font-medium' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {item.label}
-              </Link>
-            )
-          })}
-        </div>
+        {canNetwork ? (
+          <div className="flex gap-1 rounded-md border border-border/60 p-0.5">
+            {SCOPES.map((item) => {
+              const active = scope === item.value
+              return (
+                <Link
+                  key={item.value}
+                  href={hrefFor(id, {
+                    scope: item.value,
+                    view,
+                    q: q || undefined,
+                    sort: sort.sort,
+                    dir: sort.dir,
+                  })}
+                  className={cn(
+                    'rounded-sm px-2.5 py-1 text-sm transition-colors',
+                    active ? 'bg-secondary font-medium' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
+          </div>
+        ) : null}
         <div className="flex gap-1">
           {VIEWS.map((item) => {
             const active = view === item.value

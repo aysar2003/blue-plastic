@@ -13,6 +13,7 @@ import { db } from '@/server/db'
 import { forbidden, unauthenticated } from '@/server/errors'
 import { loadCompanyAccess } from './company-access'
 import { type Permission, effectivePermissions } from './permissions'
+import { resolveAllowedStoreIds } from './store-scope'
 
 /**
  * The first argument to every service function. `orgId` originates from the
@@ -89,6 +90,11 @@ export type OrgContext = {
    * Null for staff, or for a CUSTOMER membership missing its portal link.
    */
   portalCustomerId: string | null
+  /**
+   * Stores this member may open. `null` = all active stores.
+   * Non-null = allow-list from Membership.storeIds.
+   */
+  allowedStoreIds: string[] | null
 }
 
 /**
@@ -157,6 +163,7 @@ export const getOrgContext = cache(async (): Promise<OrgContext | null> => {
       status: true,
       version: true,
       permissionsOverride: true,
+      storeIds: true,
       organization: { select: ORGANIZATION_SELECT },
       user: {
         select: { id: true, name: true, email: true, image: true, deskPinHash: true },
@@ -209,6 +216,10 @@ export const getOrgContext = cache(async (): Promise<OrgContext | null> => {
       },
       portalCustomerId,
       systemOwnerBreakGlass: false,
+      allowedStoreIds: resolveAllowedStoreIds({
+        role: membership.role,
+        storeIds: membership.storeIds,
+      }),
       ...flags,
     }
   }
@@ -250,6 +261,7 @@ export const getOrgContext = cache(async (): Promise<OrgContext | null> => {
     },
     portalCustomerId: null,
     systemOwnerBreakGlass: true,
+    allowedStoreIds: null,
     ...flags,
   }
 })

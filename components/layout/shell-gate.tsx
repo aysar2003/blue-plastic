@@ -63,6 +63,8 @@ export function ShellGate({
       orgName={props.orgName}
       userLabel={userLabel}
       hasDeskPin={Boolean(props.user.hasDeskPin)}
+      hasLogo={props.hasLogo}
+      logoVersion={props.logoVersion}
       idleLockSeconds={props.idleLockSeconds}
       sessionMaxHours={props.sessionMaxHours}
       loginAt={props.user.loginAt}

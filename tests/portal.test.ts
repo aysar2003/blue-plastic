@@ -17,6 +17,7 @@ function staffCtx(overrides: Partial<OrgContext> = {}): OrgContext {
     canConnect: false,
     systemOwnerBreakGlass: false,
     portalCustomerId: null,
+      allowedStoreIds: null,
     features: DEFAULT_FEATURE_FLAGS,
     organization: {
       id: 'org_1',

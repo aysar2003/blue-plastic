@@ -83,7 +83,7 @@ export const ODOO_PDF = {
 /** PDF device RGB for Luxury champagne letterhead. */
 export const LUXURY_PDF = {
   purple: [0.027, 0.024, 0.039] as const,
-  purpleSoft: [0.984, 0.969, 0.941] as const,
+  purpleSoft: [1, 1, 1] as const,
   teal: [0.769, 0.647, 0.455] as const,
   ink: [0.165, 0.129, 0.094] as const,
   contact: [0.36, 0.29, 0.21] as const,

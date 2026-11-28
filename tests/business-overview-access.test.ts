@@ -94,7 +94,6 @@ describe('business overview access', () => {
       '/reports/profit-loss/by-customer',
       '/reports/profit-loss/detail',
       '/reports/profit-loss/percent',
-      '/reports/dashboards',
       '/reports/packs',
     ])
   })

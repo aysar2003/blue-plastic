@@ -85,6 +85,12 @@ export default async function PurchaseDocumentPage({
   // with a payment or credit already applied to it.
   const canEdit =
     ctx.permissions.has('bill:update') && document.status !== 'VOID' && document.applications.length === 0
+  // Same rule as QuickBooks: clear payments/credits before rewriting a posted bill.
+  const editBlockedBySettlement =
+    config.type === 'BILL' &&
+    ctx.permissions.has('bill:update') &&
+    document.status !== 'VOID' &&
+    document.applications.length > 0
   const canAttach = ctx.permissions.has('bill:update') && document.status !== 'VOID'
   // An order can be received against until nothing is outstanding. It used to be
   // "until a bill exists", which meant a part delivery closed the order for good.
@@ -185,7 +191,15 @@ export default async function PurchaseDocumentPage({
             {canEdit ? (
               <Link
                 href={`/purchases/${config.slug}/${id}/edit`}
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                className={buttonVariants({
+                  variant: config.type === 'BILL' ? 'default' : 'outline',
+                  size: 'sm',
+                })}
+                title={
+                  config.type === 'BILL'
+                    ? 'Correct amounts — reverses and reposts the journal (QuickBooks-style)'
+                    : undefined
+                }
               >
                 <PencilIcon /> Edit
               </Link>
@@ -203,6 +217,30 @@ export default async function PurchaseDocumentPage({
       />
 
       <RecordedBy trail={trail} timeZone={ctx.organization.timeZone} />
+
+      {canEdit && config.type === 'BILL' && document.journal ? (
+        <p className="mb-4 rounded-lg border border-border/80 bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground print:hidden">
+          Wrong rate or total? Use{' '}
+          <Link
+            href={`/purchases/${config.slug}/${id}/edit`}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Edit
+          </Link>{' '}
+          — the ledger and inventory cost reverse and repost. Quantity on hand does not change.
+        </p>
+      ) : null}
+
+      {editBlockedBySettlement ? (
+        <p className="mb-4 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-sm print:hidden">
+          Edit is locked while a payment or vendor credit is applied. Remove it under Settled by
+          below (delete the payment from{' '}
+          <Link href="/bill-payments" className="font-medium underline underline-offset-4">
+            Bill payments
+          </Link>
+          ), then Edit amounts like QuickBooks.
+        </p>
+      ) : null}
 
       {canEdit && config.type === 'RFQ' ? <RfqPriceUpload id={id} /> : null}
 
@@ -433,8 +471,22 @@ export default async function PurchaseDocumentPage({
               {document.applications.map((application) => (
                 <TableRow key={application.id}>
                   <TableCell>
-                    {application.payment ? `Payment ${application.payment.number}` : null}
-                    {application.creditDocument ? `Vendor credit ${application.creditDocument.number}` : null}
+                    {application.payment ? (
+                      <Link
+                        href="/bill-payments"
+                        className="font-medium underline underline-offset-4"
+                      >
+                        Payment {application.payment.number}
+                      </Link>
+                    ) : null}
+                    {application.creditDocument ? (
+                      <Link
+                        href={`/purchases/vendor-credits/${application.creditDocument.id}`}
+                        className="font-medium underline underline-offset-4"
+                      >
+                        Vendor credit {application.creditDocument.number}
+                      </Link>
+                    ) : null}
                   </TableCell>
                   <TableCell className="numeric tabular">
                     {formatMoney(application.amount, currency)}
@@ -452,7 +504,9 @@ export default async function PurchaseDocumentPage({
           <Link href={`/journals/${document.journal.id}`} className="font-medium underline underline-offset-4">
             {document.journal.journalNumber}
           </Link>
-          . Editing this document reverses that entry and posts a new one.
+          {config.type === 'BILL'
+            ? '. Edit reverses that entry and posts the corrected bill (stock quantity unchanged; cost and AP update).'
+            : '. Editing this document reverses that entry and posts a new one.'}
         </p>
       ) : (
         <p className="mt-4 text-sm text-muted-foreground">

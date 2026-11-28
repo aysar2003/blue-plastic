@@ -1,10 +1,14 @@
-import { type DocumentTemplate, type PaperStyle } from '@/lib/document-template'
+import {
+  PAPER_STYLES,
+  type DocumentTemplate,
+  type PaperStyle,
+} from '@/lib/document-template'
 
 /** Remembered on this browser so Print and PDF use the same sheet everywhere. */
 export const PAPER_CHOICE_COOKIE = 'bpc-paper'
 
 export function parsePaperChoice(value: string | null | undefined): PaperStyle | null {
-  if (value === 'trade' || value === 'merchant') return value
+  if ((PAPER_STYLES as readonly string[]).includes(value ?? '')) return value as PaperStyle
   return null
 }
 

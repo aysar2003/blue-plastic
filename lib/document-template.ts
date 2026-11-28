@@ -16,22 +16,99 @@ export type BankLine = {
 export const FOOTER_LAYOUTS = ['side', 'bottom', 'band'] as const
 export type FooterLayout = (typeof FOOTER_LAYOUTS)[number]
 
-/** Merchant is the coloured band paper. Trade is the plain order sheet for invoices and purchase orders. */
-export const PAPER_STYLES = ['merchant', 'trade'] as const
+/**
+ * Sheet the company prints on. Merchant / Trade are SOM papers.
+ * Light → Folder match Odoo 18+ Configure Document Layout.
+ */
+export const PAPER_STYLES = [
+  'merchant',
+  'trade',
+  'light',
+  'boxed',
+  'bold',
+  'striped',
+  'bubble',
+  'wave',
+  'folder',
+] as const
 export type PaperStyle = (typeof PAPER_STYLES)[number]
 
-export const PAPER_STYLE_OPTIONS: { id: PaperStyle; label: string; blurb: string }[] = [
+/** Odoo-style external document layouts (Settings → Templates). */
+export const ODOO_PAPER_STYLES = [
+  'light',
+  'boxed',
+  'bold',
+  'striped',
+  'bubble',
+  'wave',
+  'folder',
+] as const
+export type OdooPaperStyle = (typeof ODOO_PAPER_STYLES)[number]
+
+export const PAPER_STYLE_OPTIONS: { id: PaperStyle; label: string; blurb: string; group: 'som' | 'odoo' }[] = [
   {
     id: 'merchant',
     label: 'Merchant',
     blurb: 'Coloured header, line band, and total strips.',
+    group: 'som',
   },
   {
     id: 'trade',
     label: 'Trade',
-    blurb: 'Plain purchase-order sheet — title, party block, striped lines, totals on the right. Same look on invoices.',
+    blurb: 'Plain purchase-order sheet — title, party block, striped lines, totals on the right.',
+    group: 'som',
+  },
+  {
+    id: 'light',
+    label: 'Light',
+    blurb: 'Odoo standard — logo, tagline, company details, thin table rule.',
+    group: 'odoo',
+  },
+  {
+    id: 'boxed',
+    label: 'Boxed',
+    blurb: 'Odoo — boxed line table, tagline in the footer.',
+    group: 'odoo',
+  },
+  {
+    id: 'bold',
+    label: 'Bold',
+    blurb: 'Odoo — thick primary rules on table head and foot.',
+    group: 'odoo',
+  },
+  {
+    id: 'striped',
+    label: 'Striped',
+    blurb: 'Odoo — alternating row wash, logo + address header.',
+    group: 'odoo',
+  },
+  {
+    id: 'bubble',
+    label: 'Bubble',
+    blurb: 'Odoo — corner circles, rounded boxed table, primary totals.',
+    group: 'odoo',
+  },
+  {
+    id: 'wave',
+    label: 'Wave',
+    blurb: 'Odoo — SVG wave header/footer, striped lines.',
+    group: 'odoo',
+  },
+  {
+    id: 'folder',
+    label: 'Folder',
+    blurb: 'Odoo — folder tab title shape, striped body.',
+    group: 'odoo',
   },
 ]
+
+export function isTradePaper(style: PaperStyle | null | undefined): boolean {
+  return style === 'trade'
+}
+
+export function isOdooPaperLayout(style: PaperStyle | null | undefined): style is OdooPaperStyle {
+  return (ODOO_PAPER_STYLES as readonly string[]).includes(style ?? '')
+}
 
 export type DocumentTemplate = {
   /** Header and total bands. A CSS colour. */

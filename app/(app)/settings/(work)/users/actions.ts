@@ -108,25 +108,25 @@ export const adminUpdateMemberIdentity = action
 
 /* --- form adapters ------------------------------------------------------- */
 
-function parseInviteForm(raw: Record<string, FormDataEntryValue | undefined>) {
-  let permissionsOverride: string[] = []
-  const rawPerms = raw.permissionsOverride
-  if (typeof rawPerms === 'string' && rawPerms.trim()) {
-    try {
-      const parsed = JSON.parse(rawPerms) as unknown
-      if (Array.isArray(parsed)) {
-        permissionsOverride = parsed.filter((p): p is string => typeof p === 'string')
-      }
-    } catch {
-      permissionsOverride = []
-    }
+function parseJsonStringArray(raw: FormDataEntryValue | undefined): string[] {
+  if (typeof raw !== 'string' || !raw.trim()) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((p): p is string => typeof p === 'string')
+  } catch {
+    return []
   }
+}
+
+function parseInviteForm(raw: Record<string, FormDataEntryValue | undefined>) {
   return {
     name: raw.name,
     email: raw.email,
     role: raw.role,
     temporaryPassword: raw.temporaryPassword,
-    permissionsOverride,
+    permissionsOverride: parseJsonStringArray(raw.permissionsOverride),
+    storeIds: parseJsonStringArray(raw.storeIds),
   }
 }
 

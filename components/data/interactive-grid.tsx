@@ -3,12 +3,20 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import type { AccountType } from '@prisma/client'
-import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon, GripVerticalIcon, SearchIcon } from 'lucide-react'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronsUpDownIcon,
+  GripVerticalIcon,
+  HighlighterIcon,
+  SearchIcon,
+} from 'lucide-react'
 
 import { AccountTypeIcon } from '@/components/accounts/account-type-icon'
 import { ColumnBand } from '@/components/data/column-band'
 import { TableColumnCustomize } from '@/components/data/table-column-customize'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate, formatDateTime, isCalendarDate } from '@/lib/date'
@@ -54,8 +62,18 @@ export type InteractiveRow = {
   cells: Record<string, InteractiveCell | null | undefined>
   /** Opening and closing rows stay on screen but are not added into Total. */
   excludeFromTotal?: boolean
+  /**
+   * Optional bucket for split footers (e.g. sales / purchases). When
+   * `totalGroups` is set, each group totals only its rows.
+   */
+  totalGroup?: string
   emphasis?: boolean
   className?: string
+}
+
+export type InteractiveTotalGroup = {
+  id: string
+  label: string
 }
 
 export type InteractiveFooter = {
@@ -66,6 +84,43 @@ export type InteractiveFooter = {
 }
 
 const LINK = REPORT_DRILL_LINK
+
+/** Pen marks a reader leaves on a report while reviewing it. */
+export type RowMarkTone = 'amber' | 'green' | 'sky' | 'rose'
+
+const MARK_TONES: RowMarkTone[] = ['amber', 'green', 'sky', 'rose']
+
+const MARK_ROW: Record<RowMarkTone, string> = {
+  amber: 'bg-amber-100/80 hover:bg-amber-100',
+  green: 'bg-emerald-100/70 hover:bg-emerald-100',
+  sky: 'bg-sky-100/70 hover:bg-sky-100',
+  rose: 'bg-rose-100/70 hover:bg-rose-100',
+}
+
+const MARK_STICKY: Record<RowMarkTone, string> = {
+  amber: 'bg-amber-100',
+  green: 'bg-emerald-100',
+  sky: 'bg-sky-100',
+  rose: 'bg-rose-100',
+}
+
+const MARK_DOT: Record<RowMarkTone, string> = {
+  amber: 'bg-amber-500',
+  green: 'bg-emerald-500',
+  sky: 'bg-sky-500',
+  rose: 'bg-rose-500',
+}
+
+function marksKey(storageKey: string) {
+  return `${storageKey}:marks`
+}
+
+function nextMarkTone(current: RowMarkTone | undefined): RowMarkTone | null {
+  if (!current) return 'amber'
+  const index = MARK_TONES.indexOf(current)
+  if (index < 0 || index >= MARK_TONES.length - 1) return null
+  return MARK_TONES[index + 1]!
+}
 
 const layoutListeners = new Set<() => void>()
 const layoutCache = new Map<string, string>()
@@ -110,6 +165,34 @@ function parseLayout(raw: string): Partial<GridLayout> | null {
   }
 }
 
+function parseMarks(raw: string): Record<string, RowMarkTone> {
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    if (!parsed || typeof parsed !== 'object') return {}
+    const out: Record<string, RowMarkTone> = {}
+    for (const [id, tone] of Object.entries(parsed)) {
+      if (tone === 'amber' || tone === 'green' || tone === 'sky' || tone === 'rose') out[id] = tone
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+function writeMarks(storageKey: string, marks: Record<string, RowMarkTone>) {
+  const key = marksKey(storageKey)
+  const raw = JSON.stringify(marks)
+  try {
+    if (Object.keys(marks).length === 0) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, raw)
+  } catch {
+    // Private mode or a full disk: marks are session-only.
+  }
+  layoutCache.set(key, raw)
+  for (const listener of layoutListeners) listener()
+}
+
 function isFigure(kind: InteractiveColumn['kind']) {
   return kind === 'money' || kind === 'number' || kind === 'signed'
 }
@@ -150,10 +233,12 @@ export function InteractiveGrid({
   initialSort = null,
   showTotal = true,
   totalLabel = 'Total',
+  totalGroups = [],
   footers = [],
   customizable = false,
   searchable = false,
   searchPlaceholder = 'Find in this report…',
+  markable = true,
   note,
 }: {
   storageKey: string
@@ -165,11 +250,15 @@ export function InteractiveGrid({
   initialSort?: GridSort | null
   showTotal?: boolean
   totalLabel?: string
+  /** When set, footer shows one line per group (Sales / Purchases) then Total. */
+  totalGroups?: InteractiveTotalGroup[]
   footers?: InteractiveFooter[]
   customizable?: boolean
   /** Client-side find across visible cell text (QBD-style filter box). */
   searchable?: boolean
   searchPlaceholder?: string
+  /** Side pen marks for reading / analysis. Remembered in this browser. */
+  markable?: boolean
   note?: string
 }) {
   const idsKey = columns.map((column) => column.id).join('|')
@@ -183,6 +272,12 @@ export function InteractiveGrid({
   const hidden = useMemo(() => (hiddenKey ? hiddenKey.split('|') : []), [hiddenKey])
   const stored = useSyncExternalStore(subscribeLayout, () => readLayoutRaw(storageKey), () => '')
   const saved = useMemo(() => parseLayout(stored), [stored])
+  const marksStored = useSyncExternalStore(
+    subscribeLayout,
+    () => readLayoutRaw(marksKey(storageKey)),
+    () => '',
+  )
+  const marks = useMemo(() => parseMarks(marksStored), [marksStored])
   const baseLayout = useMemo(
     () => mergeGridLayout(saved, ids, hidden, widthDefaults),
     [saved, ids, hidden, widthDefaults],
@@ -195,6 +290,7 @@ export function InteractiveGrid({
   const [sort, setSort] = useState<GridSort | null>(initialSort)
   const [dragId, setDragId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [markedOnly, setMarkedOnly] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
   const [containerWidth, setContainerWidth] = useState(0)
 
@@ -216,15 +312,38 @@ export function InteractiveGrid({
 
   const filteredRows = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    if (!searchable || !needle) return rows
     return rows.filter((row) => {
-      if (row.emphasis) return true
+      if (row.emphasis) {
+        if (markedOnly) return false
+        return true
+      }
+      if (markedOnly && !marks[row.id]) return false
+      if (!searchable || !needle) return true
       return columns.some((column) => {
         const value = row.cells[column.id]?.value
         return value != null && String(value).toLowerCase().includes(needle)
       })
     })
-  }, [rows, query, searchable, columns])
+  }, [rows, query, searchable, columns, markedOnly, marks])
+
+  const markCount = useMemo(
+    () => rows.reduce((count, row) => (marks[row.id] ? count + 1 : count), 0),
+    [rows, marks],
+  )
+
+  function cycleMark(rowId: string) {
+    if (!markable) return
+    const next = nextMarkTone(marks[rowId])
+    const updated = { ...marks }
+    if (next) updated[rowId] = next
+    else delete updated[rowId]
+    writeMarks(storageKey, updated)
+  }
+
+  function clearMarks() {
+    writeMarks(storageKey, {})
+    setMarkedOnly(false)
+  }
 
   const sortedRows = useMemo(() => {
     if (!sort) return filteredRows
@@ -237,23 +356,44 @@ export function InteractiveGrid({
     })
   }, [filteredRows, sort, byId])
 
-  const totalFooter = useMemo<InteractiveFooter | null>(() => {
-    if (!showTotal) return null
-    const cells: InteractiveFooter['cells'] = {}
-    let any = false
-    for (const column of columns) {
-      if (!totalsColumn(column)) continue
-      any = true
-      cells[column.id] = {
-        value: sumAmounts(
-          filteredRows.filter((row) => !row.excludeFromTotal).map((row) => row.cells[column.id]?.value),
-        ),
-      }
-    }
-    return any ? { id: '__total', label: totalLabel, cells } : null
-  }, [showTotal, columns, filteredRows, totalLabel])
+  const findActive = searchable && query.trim().length > 0
+  const useLiveTotals = showTotal || findActive || totalGroups.length > 0
 
-  const renderedFooters = [...(totalFooter ? [totalFooter] : []), ...footers]
+  // When Find filters the grid, always total the visible rows — never keep a
+  // server-wide Total footer that ignores the matches on screen. Split groups
+  // (Sales / Purchases) recompute the same way from the matches.
+  const liveFooters = useMemo<InteractiveFooter[]>(() => {
+    if (!useLiveTotals) return []
+    const counted = filteredRows.filter((row) => !row.excludeFromTotal)
+    const sumRows = (subset: InteractiveRow[]) => {
+      const cells: InteractiveFooter['cells'] = {}
+      let any = false
+      for (const column of columns) {
+        if (!totalsColumn(column)) continue
+        any = true
+        cells[column.id] = {
+          value: sumAmounts(subset.map((row) => row.cells[column.id]?.value)),
+        }
+      }
+      return any ? cells : null
+    }
+
+    const out: InteractiveFooter[] = []
+    for (const group of totalGroups) {
+      const subset = counted.filter((row) => row.totalGroup === group.id)
+      if (subset.length === 0) continue
+      const cells = sumRows(subset)
+      if (cells) out.push({ id: `__total-${group.id}`, label: group.label, cells })
+    }
+    const allCells = sumRows(counted)
+    if (allCells) out.push({ id: '__total', label: totalLabel, cells: allCells })
+    return out
+  }, [useLiveTotals, columns, filteredRows, totalGroups, totalLabel])
+
+  const renderedFooters =
+    findActive || totalGroups.length > 0
+      ? liveFooters
+      : [...liveFooters, ...footers]
 
   function toggleSort(column: InteractiveColumn) {
     setSort((current) => nextSort(current, column.id, isFigure(column.kind)))
@@ -310,12 +450,14 @@ export function InteractiveGrid({
   const shareWeights = columnShareWeights(main, preferred, viewportWidth)
   const shareTotal = shareWeights.reduce((sum, weight) => sum + weight, 0) || 1
 
-  const findActive = searchable && query.trim().length > 0
   const matchCount = filteredRows.filter((row) => !row.emphasis).length
+
+  const markColSpan = main.length + (markable ? 1 : 0)
+  const showToolbar = customizable || searchable || markable
 
   return (
     <div ref={shellRef} className="w-full min-w-0 max-w-full">
-      {customizable || searchable ? (
+      {showToolbar ? (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 print:hidden">
           {searchable ? (
             <div className="relative min-w-[14rem] flex-1 max-w-md">
@@ -331,10 +473,33 @@ export function InteractiveGrid({
           ) : (
             <div />
           )}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {findActive ? (
               <span className="text-xs text-muted-foreground">
                 {matchCount} match{matchCount === 1 ? '' : 'es'}
+              </span>
+            ) : null}
+            {markable && markCount > 0 ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={markedOnly ? 'secondary' : 'ghost'}
+                  className="h-8 gap-1.5"
+                  onClick={() => setMarkedOnly((value) => !value)}
+                  title="Show only rows you marked"
+                >
+                  <HighlighterIcon className="size-3.5" />
+                  Marked ({markCount})
+                </Button>
+                <Button type="button" size="sm" variant="ghost" className="h-8" onClick={clearMarks}>
+                  Clear marks
+                </Button>
+              </>
+            ) : markable ? (
+              <span className="text-xs text-muted-foreground" title="Click the mark on a row to highlight it">
+                <HighlighterIcon className="mr-1 inline size-3.5" />
+                Mark rows while reading
               </span>
             ) : null}
             {customizable ? (
@@ -355,6 +520,7 @@ export function InteractiveGrid({
         style={{ width: '100%', tableLayout: 'fixed' }}
       >
           <colgroup>
+            {markable ? <col style={{ width: 36 }} /> : null}
             {main.map((column, index) => (
               <col
                 key={column.id}
@@ -366,6 +532,11 @@ export function InteractiveGrid({
           </colgroup>
           <TableHeader>
             <TableRow>
+              {markable ? (
+                <TableHead className="sticky left-0 z-40 w-9 px-1 print:hidden" aria-label="Mark">
+                  <span className="sr-only">Mark</span>
+                </TableHead>
+              ) : null}
               {main.map((column, columnIndex) => {
                 const numeric = isFigure(column.kind)
                 const active = sort?.id === column.id
@@ -377,7 +548,7 @@ export function InteractiveGrid({
                       'overflow-visible',
                       numeric && 'numeric',
                       dragId === column.id && 'bg-primary/10',
-                      columnIndex === 0 && 'sticky left-0 z-40',
+                      columnIndex === 0 && !markable && 'sticky left-0 z-40',
                     )}
                     aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
                     onDragOver={(event) => event.preventDefault()}
@@ -430,7 +601,7 @@ export function InteractiveGrid({
             {extra.length > 0 ? (
               <TableRow data-column-band="" className="hover:bg-transparent">
                 <TableHead
-                  colSpan={main.length}
+                  colSpan={markColSpan}
                   className="static top-auto z-auto h-auto bg-[var(--band)] py-2 normal-case tracking-normal shadow-none"
                 >
                   <ColumnBand>
@@ -467,12 +638,51 @@ export function InteractiveGrid({
                 text: present(column, row.cells[column.id], currency, timeZone),
               }))
               const showBand = extraCells.some((item) => item.text)
+              const mark = marks[row.id]
               return (
               <Fragment key={row.id}>
                 <TableRow
                   data-row-id={row.id}
-                  className={cn(row.emphasis && 'bg-muted/40', showBand && 'border-b-0', row.className)}
+                  data-marked={mark || undefined}
+                  className={cn(
+                    row.emphasis && 'bg-muted/40',
+                    mark && MARK_ROW[mark],
+                    showBand && 'border-b-0',
+                    row.className,
+                  )}
                 >
+                  {markable ? (
+                    <TableCell
+                      className={cn(
+                        'sticky left-0 z-20 w-9 px-1 print:hidden',
+                        mark ? MARK_STICKY[mark] : row.emphasis ? 'bg-muted/40' : 'bg-card',
+                      )}
+                    >
+                      {row.emphasis ? null : (
+                        <button
+                          type="button"
+                          className={cn(
+                            'mx-auto flex size-6 items-center justify-center rounded-sm border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-background/80',
+                            mark && 'border-border/60',
+                          )}
+                          aria-label={mark ? 'Change or clear mark' : 'Mark this row'}
+                          title={mark ? 'Click again to change colour, or clear' : 'Mark this row while reading'}
+                          onClick={(event) => {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            cycleMark(row.id)
+                          }}
+                        >
+                          <span
+                            className={cn(
+                              'size-2.5 rounded-full',
+                              mark ? MARK_DOT[mark] : 'bg-muted-foreground/35',
+                            )}
+                          />
+                        </button>
+                      )}
+                    </TableCell>
+                  ) : null}
                   {main.map((column, columnIndex) => (
                     <GridCellView
                       key={column.id}
@@ -481,13 +691,17 @@ export function InteractiveGrid({
                       currency={currency}
                       timeZone={timeZone}
                       emphasis={row.emphasis}
-                      stickyStart={columnIndex === 0}
+                      stickyStart={columnIndex === 0 && !markable}
+                      stickyTone={mark ? MARK_STICKY[mark] : undefined}
                     />
                   ))}
                 </TableRow>
                 {showBand ? (
-                  <TableRow data-column-band="" className="bg-muted/30 hover:bg-muted/40">
-                    <TableCell colSpan={main.length} className="py-1.5">
+                  <TableRow
+                    data-column-band=""
+                    className={cn('bg-muted/30 hover:bg-muted/40', mark && MARK_ROW[mark])}
+                  >
+                    <TableCell colSpan={markColSpan} className="py-1.5">
                       <ColumnBand>
                         {extraCells.map(({ column, text }) => (
                           <div
@@ -535,6 +749,7 @@ export function InteractiveGrid({
                 return (
                   <Fragment key={footer.id}>
                     <TableRow>
+                      {markable ? <TableCell className="print:hidden" /> : null}
                       {main.map((column, index) => {
                         const explicit = footer.cells[column.id]
                         const labelHere = Boolean(footer.label) && !explicit?.value && index === firstLabelIndex(main, footer)
@@ -555,7 +770,7 @@ export function InteractiveGrid({
                     </TableRow>
                     {extraFigures.length > 0 ? (
                       <TableRow data-column-band="" className="hover:bg-transparent">
-                        <TableCell colSpan={main.length} className="py-1.5">
+                        <TableCell colSpan={markColSpan} className="py-1.5">
                           <ColumnBand>
                             {extraFigures.map(({ column, text }) => (
                               <div
@@ -596,6 +811,7 @@ function GridCellView({
   timeZone,
   emphasis,
   stickyStart,
+  stickyTone,
 }: {
   column: InteractiveColumn
   cell: InteractiveCell | null | undefined
@@ -604,6 +820,7 @@ function GridCellView({
   emphasis?: boolean
   /** Keep the lead column with the row while the sheet scrolls sideways. */
   stickyStart?: boolean
+  stickyTone?: string
 }) {
   const numeric = isFigure(column.kind)
   const text = present(column, cell, currency, timeZone)
@@ -612,7 +829,7 @@ function GridCellView({
     numeric && 'numeric tabular',
     (column.kind === 'date' || column.kind === 'datetime') && 'tabular',
     emphasis && 'font-medium',
-    stickyStart && 'sticky left-0 z-10 bg-card',
+    stickyStart && cn('sticky left-0 z-10', stickyTone ?? 'bg-card'),
   )
   if (!text) {
     return (

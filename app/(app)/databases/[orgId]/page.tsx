@@ -64,6 +64,8 @@ export default async function CompanyDatabasePage({
     : []
   const agreementEnded = agreements.some((row) => row.status === 'ENDED')
   const emphasizeDelete = company.rentExpired || agreementEnded
+  const consoleMembers = company.members.filter((member) => member.user.isSystemOwner)
+  const companyMembers = company.members.filter((member) => !member.user.isSystemOwner)
 
   return (
     <div className="space-y-6">
@@ -276,9 +278,9 @@ export default async function CompanyDatabasePage({
           <div className="flex items-center gap-2">
             <UsersIcon className="size-4 text-muted-foreground" />
             <div>
-              <h2 className="text-sm font-semibold">Company users</h2>
+              <h2 className="text-sm font-semibold">People on this company</h2>
               <p className="text-xs text-muted-foreground">
-                Staff logins for this company only. Reset password, change role/status, or remove.
+                Console system owner stays separate from company staff.
               </p>
             </div>
           </div>
@@ -296,61 +298,153 @@ export default async function CompanyDatabasePage({
             No users on this company yet.
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Person</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Connect</TableHead>
-                <TableHead>Last signed in</TableHead>
-                <TableHead className="w-[1%] text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {company.members.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell>
-                    <p className="font-medium">{member.user.name}</p>
-                    <p className="text-xs text-muted-foreground">{member.user.email}</p>
-                  </TableCell>
-                  <TableCell>
-                    {ROLE_LABELS[member.role as keyof typeof ROLE_LABELS] ?? member.role}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant(member.status)}>
-                      {membershipStatusLabel(member.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {member.canConnect ? 'Yes' : '—'}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {member.user.lastLoginAt
-                      ? formatDateTime(new Date(member.user.lastLoginAt), ctx.organization.timeZone)
-                      : 'Never'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <CompanyMemberActions
-                      orgId={company.id}
-                      membershipId={member.id}
-                      userId={member.user.id}
-                      role={member.role}
-                      status={member.status}
-                      name={member.user.name}
-                      email={member.user.email}
-                      canConnect={member.canConnect}
-                      isSelf={member.user.id === ctx.userId}
-                      isSystemOwnerUser={member.user.isSystemOwner}
-                      canManage={canManage}
-                      isSystemOwnerViewer={ctx.isSystemOwner}
-                      roles={[...ASSIGNABLE_ROLES]}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className="divide-y divide-border">
+            {consoleMembers.length > 0 ? (
+              <div>
+                <div className="flex items-center gap-2 bg-muted/30 px-4 py-2.5">
+                  <ShieldIcon className="size-3.5 text-primary" />
+                  <div>
+                    <p className="text-[0.7rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                      Console
+                    </p>
+                    <p className="text-[0.65rem] text-muted-foreground">
+                      System owner — not company staff
+                    </p>
+                  </div>
+                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Person</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Connect</TableHead>
+                      <TableHead>Last signed in</TableHead>
+                      <TableHead className="w-[1%] text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {consoleMembers.map((member) => (
+                      <TableRow key={member.id}>
+                        <TableCell>
+                          <p className="font-medium">{member.user.name}</p>
+                          <p className="text-xs text-muted-foreground">{member.user.email}</p>
+                        </TableCell>
+                        <TableCell>Console · system owner</TableCell>
+                        <TableCell>
+                          <Badge variant={statusVariant(member.status)}>
+                            {membershipStatusLabel(member.status)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {member.canConnect ? 'Yes' : '—'}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {member.user.lastLoginAt
+                            ? formatDateTime(
+                                new Date(member.user.lastLoginAt),
+                                ctx.organization.timeZone,
+                              )
+                            : 'Never'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <CompanyMemberActions
+                            orgId={company.id}
+                            membershipId={member.id}
+                            userId={member.user.id}
+                            role={member.role}
+                            status={member.status}
+                            name={member.user.name}
+                            email={member.user.email}
+                            canConnect={member.canConnect}
+                            isSelf={member.user.id === ctx.userId}
+                            isSystemOwnerUser={member.user.isSystemOwner}
+                            canManage={canManage}
+                            isSystemOwnerViewer={ctx.isSystemOwner}
+                            roles={[...ASSIGNABLE_ROLES]}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+
+            <div>
+              {consoleMembers.length > 0 ? (
+                <div className="px-4 py-2.5">
+                  <p className="text-[0.7rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                    Company users
+                  </p>
+                </div>
+              ) : null}
+              {companyMembers.length === 0 ? (
+                <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  No company staff on this database yet.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Person</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Connect</TableHead>
+                      <TableHead>Last signed in</TableHead>
+                      <TableHead className="w-[1%] text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {companyMembers.map((member) => (
+                      <TableRow key={member.id}>
+                        <TableCell>
+                          <p className="font-medium">{member.user.name}</p>
+                          <p className="text-xs text-muted-foreground">{member.user.email}</p>
+                        </TableCell>
+                        <TableCell>
+                          {ROLE_LABELS[member.role as keyof typeof ROLE_LABELS] ?? member.role}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={statusVariant(member.status)}>
+                            {membershipStatusLabel(member.status)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {member.canConnect ? 'Yes' : '—'}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {member.user.lastLoginAt
+                            ? formatDateTime(
+                                new Date(member.user.lastLoginAt),
+                                ctx.organization.timeZone,
+                              )
+                            : 'Never'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <CompanyMemberActions
+                            orgId={company.id}
+                            membershipId={member.id}
+                            userId={member.user.id}
+                            role={member.role}
+                            status={member.status}
+                            name={member.user.name}
+                            email={member.user.email}
+                            canConnect={member.canConnect}
+                            isSelf={member.user.id === ctx.userId}
+                            isSystemOwnerUser={member.user.isSystemOwner}
+                            canManage={canManage}
+                            isSystemOwnerViewer={ctx.isSystemOwner}
+                            roles={[...ASSIGNABLE_ROLES]}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          </div>
         )}
       </Card>
     </div>

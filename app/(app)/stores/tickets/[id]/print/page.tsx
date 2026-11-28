@@ -1,12 +1,13 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 
+import { CompanyPaperHeader } from '@/components/print/company-paper-header'
 import { DocumentActions } from '@/components/print/document-actions'
 import { DocumentBarcode } from '@/components/print/document-barcode'
 import { formatDate, formatDateTime, toCalendarDate } from '@/lib/date'
 import { paperAccent } from '@/lib/document-template'
 import { letterheadOf } from '@/lib/letterhead'
-import { orgLogoUrl } from '@/lib/org-brand'
+import { orgLogoUrl, resolveBrandMark } from '@/lib/org-brand'
 import { formatQty } from '@/lib/quantity'
 import { requireOrgContext } from '@/server/auth/context'
 import * as organizationService from '@/server/services/organization.service'
@@ -35,6 +36,7 @@ export default async function PrintStoreTicketPage({
   const company = letterheadOf(organization)
   const accent = paperAccent(template, 'customer')
   const logoSrc = orgLogoUrl(Boolean(organization.logoStorageKey), organization.updatedAt)
+  const brandMark = resolveBrandMark(organization.brandMark, company.name)
   const qty = formatQty(ticket.quantity.toString(), ticket.item.unitOfMeasure)
   const date = toCalendarDate(ticket.date)
   const issued = formatDateTime(ticket.createdAt, organization.timeZone)
@@ -79,16 +81,13 @@ export default async function PrintStoreTicketPage({
       </div>
 
       <article className="merchant-invoice bg-white px-10 pb-6 pt-8 text-[12px] leading-snug text-[#374151] shadow-[0_12px_40px_rgb(15_23_42/0.08)] print:shadow-none">
-        <div className="flex items-start justify-between gap-6">
-          <h1 className="text-3xl font-black tracking-tight" style={{ color: accent }}>
-            {company.name}
-          </h1>
-          <div className="text-right text-[11px] leading-5 text-[#3d4c5c]">
-            {company.phone ? <p>TEL: {company.phone}</p> : null}
-            {company.email ? <p>EMAIL: {company.email}</p> : null}
-            {company.address ? <p>ADDR: {company.address}</p> : null}
-          </div>
-        </div>
+        <CompanyPaperHeader
+          company={company}
+          logoSrc={logoSrc}
+          brandMark={brandMark}
+          accent={accent}
+          taxRegistrationNumber={organization.taxRegistrationNumber}
+        />
 
         <div className="mt-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_16rem]">
           <div>
@@ -114,10 +113,6 @@ export default async function PrintStoreTicketPage({
             </dl>
           </div>
           <div className="text-right">
-            {logoSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoSrc} alt="" className="mb-2 ml-auto h-12 w-14 object-contain" />
-            ) : null}
             <p className="text-lg font-black tracking-wide" style={{ color: accent }}>
               STORE TICKET
             </p>

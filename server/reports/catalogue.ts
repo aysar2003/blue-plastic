@@ -1241,8 +1241,11 @@ const generalLedgerReport: TableReport = {
   description: 'Every posted line, account by account, with a running balance.',
   group: 'For my accountant',
   mode: 'range',
-  async build({ ctx, range }) {
-    const book = await generalLedgerBook(ctx.orgId, range, { limit: 500 })
+  filterKinds: ['account'],
+  async build({ ctx, range, filters }) {
+    const book = (await generalLedgerBook(ctx.orgId, range, { limit: 500 })).filter((account) =>
+      filters?.accountId ? account.id === filters.accountId : true,
+    )
 
     const rows: ReportRow[] = []
     const pending: { row: ReportRow; sourceType: string; sourceId: string | null; journalId: string }[] = []
@@ -1358,17 +1361,20 @@ const journalReport: TableReport = {
   description: 'Every entry in the period with both sides, the document and the party.',
   group: 'For my accountant',
   mode: 'range',
-  async build({ ctx, range }) {
+  filterKinds: ['account'],
+  async build({ ctx, range, filters }) {
     const journals = await db.journal.findMany({
       where: {
         orgId: ctx.orgId,
         status: { notIn: ['DRAFT', 'DELETED'] },
         date: { gte: toDate(range.from), lte: toDate(range.to) },
+        ...(filters?.accountId ? { lines: { some: { accountId: filters.accountId } } } : {}),
       },
       select: {
         id: true, journalNumber: true, date: true, postedAt: true, memo: true, sourceType: true, sourceId: true, status: true,
         lines: {
           orderBy: { lineNumber: 'asc' },
+          where: filters?.accountId ? { accountId: filters.accountId } : undefined,
           select: {
             id: true, debit: true, credit: true, description: true,
             account: { select: { code: true, name: true } },
@@ -1442,7 +1448,8 @@ const accountBalances: TableReport = {
   description: 'Every account with its opening balance, movement and closing balance.',
   group: 'For my accountant',
   mode: 'range',
-  async build({ ctx, range }) {
+  filterKinds: ['account'],
+  async build({ ctx, range, filters }) {
     const rows = await db.$queryRaw<
       {
         id: string
@@ -1475,6 +1482,8 @@ const accountBalances: TableReport = {
         ? new Decimal(raw)
         : new Decimal(raw).negated()
 
+    const scoped = filters?.accountId ? rows.filter((row) => row.id === filters.accountId) : rows
+
     return {
       columns: [
         { key: 'code', label: 'Code', width: 'w-24' },
@@ -1484,7 +1493,7 @@ const accountBalances: TableReport = {
         { key: 'movement', label: 'Movement', format: 'money', width: 'w-32' },
         { key: 'closing', label: 'Closing', format: 'money', width: 'w-32' },
       ],
-      rows: rows.map((row) => ({
+      rows: scoped.map((row) => ({
         href: `/reports/transaction-detail?account=${row.id}&period=custom&from=${range.from}&to=${range.to}`,
         cells: {
           code: row.code,
@@ -1528,13 +1537,15 @@ const invoiceList: TableReport = {
   description: 'Every invoice dated in the period, with its status and what is still open.',
   group: 'Who owes you',
   mode: 'range',
+  filterKinds: ['customer'],
   async build(input) {
-    const { ctx, range } = input
+    const { ctx, range, filters } = input
     const invoices = await books(input).salesDocument.findMany({
       where: {
         orgId: ctx.orgId,
         type: 'INVOICE',
         date: { gte: toDate(range.from), lte: toDate(range.to) },
+        ...(filters?.customerId ? { customerId: filters.customerId } : {}),
       },
       select: {
         id: true, number: true, date: true, createdAt: true, dueDate: true, total: true, status: true,
@@ -1595,8 +1606,9 @@ const collectionsReport: TableReport = {
   description: 'Invoices past their due date that still have a balance, with a way to reach the customer.',
   group: 'Who owes you',
   mode: 'asOf',
+  filterKinds: ['customer'],
   async build(input) {
-    const { ctx, asOf } = input
+    const { ctx, asOf, filters } = input
     const asOfTime = toDate(asOf).getTime()
     const invoices = await books(input).salesDocument.findMany({
       where: {
@@ -1605,6 +1617,7 @@ const collectionsReport: TableReport = {
         status: { in: ['OPEN', 'PARTIAL'] },
         excludeFromOverdue: false,
         date: { lte: toDate(asOf) },
+        ...(filters?.customerId ? { customerId: filters.customerId } : {}),
       },
       select: {
         id: true, number: true, date: true, dueDate: true, promisedDate: true, total: true,
@@ -1663,13 +1676,15 @@ const billList: TableReport = {
   description: 'Every bill dated in the period, with its status and what is still open.',
   group: 'What you owe',
   mode: 'range',
+  filterKinds: ['vendor'],
   async build(input) {
-    const { ctx, range } = input
+    const { ctx, range, filters } = input
     const bills = await books(input).purchaseDocument.findMany({
       where: {
         orgId: ctx.orgId,
         type: 'BILL',
         date: { gte: toDate(range.from), lte: toDate(range.to) },
+        ...(filters?.vendorId ? { vendorId: filters.vendorId } : {}),
       },
       select: {
         id: true, number: true, date: true, createdAt: true, dueDate: true, total: true, status: true,
@@ -2066,14 +2081,16 @@ const salesByCustomerDetail: TableReport = {
   description: 'Each invoice, sales receipt, and credit memo in the period, net of tax.',
   group: 'Sales and customers',
   mode: 'range',
+  filterKinds: ['customer'],
   async build(input) {
-    const { ctx, range } = input
+    const { ctx, range, filters } = input
     const documents = await books(input).salesDocument.findMany({
       where: {
         orgId: ctx.orgId,
         type: { in: ['INVOICE', 'SALES_RECEIPT', 'CREDIT_MEMO', 'REFUND_RECEIPT'] },
         status: { notIn: ['DRAFT', 'VOID'] },
         date: { gte: toDate(range.from), lte: toDate(range.to) },
+        ...(filters?.customerId ? { customerId: filters.customerId } : {}),
       },
       select: {
         id: true,
@@ -2126,14 +2143,16 @@ const billsAndPayments: TableReport = {
   description: 'Bills in the period and the payments or credits applied to them.',
   group: 'What you owe',
   mode: 'range',
+  filterKinds: ['vendor'],
   async build(input) {
-    const { ctx, range } = input
+    const { ctx, range, filters } = input
     const bills = await books(input).purchaseDocument.findMany({
       where: {
         orgId: ctx.orgId,
         type: 'BILL',
         status: { notIn: ['DRAFT', 'VOID'] },
         date: { gte: toDate(range.from), lte: toDate(range.to) },
+        ...(filters?.vendorId ? { vendorId: filters.vendorId } : {}),
       },
       select: {
         id: true,
@@ -2200,9 +2219,14 @@ const productServiceList: TableReport = {
   description: 'Active products and services, with the price and cost on the item.',
   group: 'Sales and customers',
   mode: 'asOf',
+  filterKinds: ['item'],
   async build(input) {
     const items = await books(input).item.findMany({
-      where: { orgId: input.ctx.orgId, isActive: true },
+      where: {
+        orgId: input.ctx.orgId,
+        isActive: true,
+        ...(input.filters?.itemId ? { id: input.filters.itemId } : {}),
+      },
       select: { id: true, name: true, sku: true, type: true, salesPrice: true, purchaseCost: true },
       orderBy: { name: 'asc' },
     })

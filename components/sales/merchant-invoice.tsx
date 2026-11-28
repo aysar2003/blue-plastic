@@ -3,13 +3,21 @@
 import { useMemo } from 'react'
 
 import { TableColumnCustomize } from '@/components/data/table-column-customize'
+import { CompanyPaperHeader } from '@/components/print/company-paper-header'
 import { DocumentAccountFooter } from '@/components/sales/document-account-footer'
 import { DocumentBarcode } from '@/components/print/document-barcode'
 import { longDate, type SheetDocument } from '@/components/sales/invoice-sheet'
-import { accentWash, paperAccent, type DocumentTemplate } from '@/lib/document-template'
-import { orgLogoUrl } from '@/lib/org-brand'
+import { OdooInvoicePaper } from '@/components/sales/odoo-invoice-paper'
+import {
+  accentWash,
+  isOdooPaperLayout,
+  isTradePaper,
+  paperAccent,
+  type DocumentTemplate,
+} from '@/lib/document-template'
+import { orgLogoUrl, resolveBrandMark } from '@/lib/org-brand'
 import { letterheadOf, type LetterheadSource } from '@/lib/letterhead'
-import { toCalendarDate } from '@/lib/date'
+import { formatDate, toCalendarDate } from '@/lib/date'
 import { Decimal, formatMoney, ZERO } from '@/lib/money'
 import {
   PAPER_META_STORAGE_KEY,
@@ -60,7 +68,14 @@ export function MerchantInvoice({
   ledger = false,
 }: {
   document: SheetDocument
-  organization: LetterheadSource & { timeZone?: string | null; taxRegistrationNumber?: string | null }
+  organization: LetterheadSource & {
+    timeZone?: string | null
+    taxRegistrationNumber?: string | null
+    brandMark?: string | null
+    hasLogo?: boolean
+    logoStorageKey?: string | null
+    updatedAt?: Date | string | null
+  }
   template: DocumentTemplate
   config: { type: string; singular: string }
   /** Words on the sheet. The invoice paper is the default; a vendor bill keeps the same colour and layout. */
@@ -101,6 +116,11 @@ export function MerchantInvoice({
   const accent = paperAccent(template, words?.party === 'Vendor' ? 'vendor' : 'customer')
   const wash = accentWash(accent)
   const company = letterheadOf(organization)
+  const logoSrc = orgLogoUrl(
+    Boolean(organization.hasLogo || organization.logoStorageKey),
+    organization.updatedAt,
+  )
+  const brandMark = resolveBrandMark(organization.brandMark, company.name)
   const currency = document.currencyCode || baseCurrency
   const money = (value: Parameters<typeof formatMoney>[0]) => formatMoney(value, currency)
   const customer = document.customer
@@ -217,7 +237,7 @@ export function MerchantInvoice({
     ? new Decimal(previousQuotationsTotal as string).plus(document.total)
     : debit
 
-  if (template.paperStyle === 'trade') {
+  if (isTradePaper(template.paperStyle)) {
     return (
       <TradePaper
         document={document}
@@ -234,11 +254,24 @@ export function MerchantInvoice({
         runningQuoteTotal={priorQuotes ? runningQuoteTotal.toFixed(4) : null}
         person={document.createdByName ?? ''}
         dateLabel={longDate(toCalendarDate(document.date), document.createdAt, organization.timeZone)}
-        logoSrc={orgLogoUrl(
-          Boolean((organization as { logoStorageKey?: string | null }).logoStorageKey),
-          (organization as { updatedAt?: Date | null }).updatedAt,
-        )}
+        dateReqLabel={formatDate(toCalendarDate(document.date), 'en-GB')}
+        logoSrc={logoSrc}
+        brandMark={brandMark}
+        taxRegistrationNumber={organization.taxRegistrationNumber ?? null}
         accent={accent}
+      />
+    )
+  }
+
+  if (isOdooPaperLayout(template.paperStyle)) {
+    return (
+      <OdooInvoicePaper
+        document={document}
+        organization={organization}
+        template={template}
+        config={config}
+        baseCurrency={baseCurrency}
+        words={words}
       />
     )
   }
@@ -259,18 +292,14 @@ export function MerchantInvoice({
           showAllLabel="Show all details"
         />
       </div>
-      <div className="flex items-start justify-between gap-6 px-8 pb-4 pt-6">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight" style={{ color: accent }}>
-            {company.name}
-          </h1>
-        </div>
-        <div className="text-right text-[11px] leading-5 text-[#3d4c5c]">
-          {company.phone ? <p>TEL: {company.phone}</p> : null}
-          {company.email ? <p>EMAIL: {company.email}</p> : null}
-          {company.address ? <p>ADDR: {company.address}</p> : null}
-        </div>
-      </div>
+      <CompanyPaperHeader
+        company={company}
+        logoSrc={logoSrc}
+        brandMark={brandMark}
+        accent={accent}
+        taxRegistrationNumber={organization.taxRegistrationNumber ?? null}
+        className="px-8 pb-4 pt-6"
+      />
 
       <div className="grid gap-6 px-8 sm:grid-cols-[minmax(0,1fr)_16rem]">
         <div>
@@ -470,7 +499,10 @@ function TradePaper({
   runningQuoteTotal,
   person,
   dateLabel,
+  dateReqLabel,
   logoSrc,
+  brandMark,
+  taxRegistrationNumber,
   accent,
   statusColor,
 }: {
@@ -487,13 +519,16 @@ function TradePaper({
   runningQuoteTotal: string | null
   person: string
   dateLabel: string
+  /** Short calendar day for the Date req. column — long datetimes crush Unit / Unit price. */
+  dateReqLabel: string
   logoSrc: string | null
+  brandMark: string
+  taxRegistrationNumber: string | null
   accent: string
   statusColor: string
 }) {
   const purchase = label.party === 'Vendor'
   const title = `${TITLES[config.type] ?? config.singular.toUpperCase()} #${document.number}`
-  const needed = dateLabel
   const status = (STATUS_LABELS[document.status] ?? document.status).replaceAll('_', ' ')
 
   return (
@@ -502,16 +537,13 @@ function TradePaper({
       style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
     >
       {/* A div, not a header: print CSS hides every header (the app bar), which dropped the company name and TEL / EMAIL / ADDR off the invoice PDF. */}
-      <div className="flex items-start justify-between gap-6">
-        <h1 className="text-3xl font-black tracking-tight" style={{ color: accent }}>
-          {company.name}
-        </h1>
-        <div className="text-right text-[11px] leading-5 text-[#3d4c5c]">
-          {company.phone ? <p>TEL: {company.phone}</p> : null}
-          {company.email ? <p>EMAIL: {company.email}</p> : null}
-          {company.address ? <p>ADDR: {company.address}</p> : null}
-        </div>
-      </div>
+      <CompanyPaperHeader
+        company={company}
+        logoSrc={logoSrc}
+        brandMark={brandMark}
+        accent={accent}
+        taxRegistrationNumber={taxRegistrationNumber}
+      />
 
       <div className="mt-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_16rem]">
         <div>
@@ -525,10 +557,6 @@ function TradePaper({
           </dl>
         </div>
         <div className="text-right">
-          {logoSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoSrc} alt="" className="mb-2 ml-auto h-12 w-14 object-contain" />
-          ) : null}
           <p className="text-lg font-black tracking-wide" style={{ color: accent }}>
             {TITLES[config.type] ?? config.singular.toUpperCase()}
           </p>
@@ -585,16 +613,25 @@ function TradePaper({
         <span className="whitespace-pre-wrap">{customerMessage?.trim() || terms.trim() || '—'}</span>
       </p>
 
-      <table className="mt-4 w-full border-collapse text-[12px]">
+      <table className="mt-4 w-full table-fixed border-collapse text-[12px]">
+        <colgroup>
+          <col />
+          <col className="w-12" />
+          <col className="w-[5.5rem]" />
+          <col className="w-[4.2rem]" />
+          <col className="w-[3.4rem]" />
+          <col className="w-[5rem]" />
+          <col className="w-[5.2rem]" />
+        </colgroup>
         <thead>
           <tr className="border-b border-[#9ca3af] text-[12px] font-semibold text-[#111827]">
-            <th className="py-1 text-left font-semibold">Description</th>
-            <th className="w-12 py-1 text-right font-semibold">Taxes</th>
-            <th className="w-[5.4rem] py-1 text-right font-semibold">Date req.</th>
-            <th className="w-[4.4rem] py-1 text-right font-semibold">Qty</th>
-            <th className="w-[3.2rem] py-1 text-right font-semibold">Unit</th>
-            <th className="w-[4.4rem] py-1 text-right font-semibold">Unit price</th>
-            <th className="w-[5.4rem] py-1 text-right font-semibold">Amount</th>
+            <th className="py-1 pr-2 text-left font-semibold">Description</th>
+            <th className="py-1 text-right font-semibold whitespace-nowrap">Taxes</th>
+            <th className="py-1 pl-1 text-right font-semibold whitespace-nowrap">Date req.</th>
+            <th className="py-1 pl-1 text-right font-semibold whitespace-nowrap">Qty</th>
+            <th className="py-1 pl-1 text-right font-semibold whitespace-nowrap">Unit</th>
+            <th className="py-1 pl-1 text-right font-semibold whitespace-nowrap">Unit price</th>
+            <th className="py-1 pl-1 text-right font-semibold whitespace-nowrap">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -606,15 +643,15 @@ function TradePaper({
                 <td className="py-1.5 text-right tabular">
                   {line.taxAmount && Number(line.taxAmount) > 0 ? money(line.taxAmount) : ''}
                 </td>
-                <td className="py-1.5 text-right text-[11px] tabular">{needed}</td>
-                <td className="py-1.5 text-right tabular">
+                <td className="py-1.5 pl-1 text-right text-[11px] tabular whitespace-nowrap">{dateReqLabel}</td>
+                <td className="py-1.5 pl-1 text-right tabular whitespace-nowrap">
                   {Number.isFinite(Number(line.quantity)) ? Number(line.quantity).toFixed(3) : line.quantity}
                 </td>
-                <td className="py-1.5 text-right">{unit.toUpperCase()}</td>
-                <td className="py-1.5 text-right tabular">
+                <td className="py-1.5 pl-1 text-right whitespace-nowrap">{unit.toUpperCase()}</td>
+                <td className="py-1.5 pl-1 text-right tabular whitespace-nowrap">
                   {Number.isFinite(Number(line.unitPrice)) ? Number(line.unitPrice).toFixed(3) : line.unitPrice}
                 </td>
-                <td className="py-1.5 text-right tabular">{money(line.amount)}</td>
+                <td className="py-1.5 pl-1 text-right tabular whitespace-nowrap">{money(line.amount)}</td>
               </tr>
             )
           })}

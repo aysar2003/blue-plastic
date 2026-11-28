@@ -22,6 +22,7 @@ const MEMBER_SELECT = {
   version: true,
   permissionsOverride: true,
   canConnect: true,
+  storeIds: true,
   createdAt: true,
   acceptedAt: true,
   user: {
@@ -52,6 +53,24 @@ function resolveAccess(role: string, permissionsOverride: readonly string[] | un
     return { role: 'CUSTOM' as Role, permissionsOverride: cleaned }
   }
   return { role: role as Role, permissionsOverride: [] as string[] }
+}
+
+async function resolveStoreIds(
+  orgId: string,
+  storeIds: readonly string[],
+): Promise<string[]> {
+  if (storeIds.length === 0) return []
+  const unique = [...new Set(storeIds)]
+  const found = await db.store.findMany({
+    where: { orgId, isActive: true, id: { in: unique } },
+    select: { id: true },
+  })
+  if (found.length !== unique.length) {
+    throw validation('Choose stores that belong to this company.', {
+      storeIds: ['Choose stores that belong to this company.'],
+    })
+  }
+  return unique
 }
 
 export async function list(ctx: OrgContext, query: ListQuery) {
@@ -97,6 +116,7 @@ export async function invite(ctx: OrgContext, input: InviteUserInput) {
   const meta = await requestMeta()
   const passwordHash = await hashPassword(input.temporaryPassword)
   const access = resolveAccess(input.role, input.permissionsOverride)
+  const storeIds = await resolveStoreIds(ctx.orgId, input.storeIds)
 
   return db.$transaction(async (tx) => {
     const orgLimits = await tx.organization.findUnique({
@@ -154,6 +174,7 @@ export async function invite(ctx: OrgContext, input: InviteUserInput) {
         userId: user.id,
         role: access.role,
         permissionsOverride: access.permissionsOverride,
+        storeIds,
         // No email delivery yet, so the invitee can sign in immediately with the
         // password the inviter set. See the note on `inviteUserSchema`.
         status: 'ACTIVE',
@@ -175,6 +196,7 @@ export async function invite(ctx: OrgContext, input: InviteUserInput) {
           email: input.email,
           role: access.role,
           permissionsOverride: access.permissionsOverride,
+          storeIds,
         },
       },
       meta,
@@ -214,6 +236,7 @@ export async function invite(ctx: OrgContext, input: InviteUserInput) {
 export async function updateAccess(ctx: OrgContext, input: UpdateMemberRoleInput) {
   const meta = await requestMeta()
   const access = resolveAccess(input.role, input.permissionsOverride)
+  const storeIds = await resolveStoreIds(ctx.orgId, input.storeIds)
 
   return db.$transaction(async (tx) => {
     const before = await tx.membership.findFirst({
@@ -231,6 +254,7 @@ export async function updateAccess(ctx: OrgContext, input: UpdateMemberRoleInput
       data: {
         role: access.role,
         permissionsOverride: access.permissionsOverride,
+        storeIds,
         version: { increment: 1 },
         ...(access.role === 'ADMIN' ? {} : { canConnect: false }),
       },
@@ -247,10 +271,12 @@ export async function updateAccess(ctx: OrgContext, input: UpdateMemberRoleInput
         before: {
           role: before.role,
           permissionsOverride: before.permissionsOverride,
+          storeIds: before.storeIds,
         },
         after: {
           role: after.role,
           permissionsOverride: after.permissionsOverride,
+          storeIds: after.storeIds,
         },
       },
       meta,
@@ -268,10 +294,15 @@ export async function updateRole(ctx: OrgContext, membershipId: string, role: Ro
   if (role === 'CUSTOMER') {
     throw forbidden('Customer portal logins are invited from the customer record, not from Users.')
   }
+  const existing = await db.membership.findFirst({
+    where: { id: membershipId, orgId: ctx.orgId },
+    select: { storeIds: true },
+  })
   return updateAccess(ctx, {
     membershipId,
     role: role as Exclude<Role, 'OWNER' | 'CUSTOMER'>,
     permissionsOverride: [],
+    storeIds: existing?.storeIds ?? [],
   })
 }
 

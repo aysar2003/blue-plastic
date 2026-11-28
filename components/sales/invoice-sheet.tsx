@@ -1,5 +1,6 @@
 import { formatLongTransactionDate, toCalendarDate } from '@/lib/date'
 import { formatMoney } from '@/lib/money'
+import { orgLogoUrl, resolveBrandMark } from '@/lib/org-brand'
 import { isProposal, printSheetLinePad, STATUS_LABELS, type SalesTypeConfig } from '@/lib/sales-types'
 import { CUSTOMER_CREDIT, FORM_SHEET } from '@/lib/credit-brand'
 import { SheetMarks } from '@/components/sales/sheet-marks'
@@ -65,6 +66,10 @@ export type InvoiceSheetOrganization = {
   email: string | null
   taxRegistrationNumber: string | null
   timeZone?: string | null
+  brandMark?: string | null
+  hasLogo?: boolean
+  logoStorageKey?: string | null
+  updatedAt?: Date | string | null
 }
 
 /**
@@ -115,19 +120,40 @@ export function InvoiceSheet({
     [organization.city, organization.region, organization.postalCode].filter(Boolean).join(' '),
     organization.country,
   ].filter(Boolean)
+  const companyName = organization.legalName ?? organization.name
+  const logoSrc = orgLogoUrl(
+    Boolean(organization.hasLogo || organization.logoStorageKey),
+    organization.updatedAt,
+  )
+  const brandMark = resolveBrandMark(organization.brandMark, companyName)
 
   // The heading block is a <div>, not a <header>: the print stylesheet hides
   // every <header> (the app's top bar), which took the invoice number, the
   // business address and the INVOICE title off the printed sheet with it.
   return (
     <article className={`invoice-sheet relative min-h-[920px] overflow-hidden bg-white text-[#1f1f23] shadow-[0_12px_40px_rgb(15_23_42/0.08)] print:min-h-0 print:shadow-none ${className ?? ''}`}>
-      <div className="px-8 py-4 text-white sm:px-12" style={{ background: brand }}>
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/80">
-          {isCredit ? 'Customer credit' : config.singular}
-        </p>
-        <h1 className="text-xl font-semibold tracking-wide sm:text-2xl">
-          {organization.legalName ?? organization.name}
-        </h1>
+      <div className="flex items-center gap-3 px-8 py-4 text-white sm:px-12" style={{ background: brand }}>
+        {logoSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element -- auth-gated org logo API
+          <img
+            src={logoSrc}
+            alt=""
+            className="h-12 w-14 shrink-0 rounded bg-white/95 object-contain p-1"
+          />
+        ) : (
+          <span
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-white/15 text-sm font-black tracking-wide"
+            aria-hidden
+          >
+            {brandMark}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/80">
+            {isCredit ? 'Customer credit' : config.singular}
+          </p>
+          <h1 className="text-xl font-semibold tracking-wide sm:text-2xl">{companyName}</h1>
+        </div>
       </div>
       <SheetMarks colors={marks} />
 

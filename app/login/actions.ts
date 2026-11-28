@@ -295,7 +295,10 @@ export async function completeTwoFactorAction(
     return {}
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: GENERIC }
+      // OTP already passed — do not reuse the password mismatch copy.
+      return {
+        error: 'Sign-in could not be finished. Request a new code and try again.',
+      }
     }
     throw error
   }

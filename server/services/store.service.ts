@@ -14,6 +14,11 @@ import {
 } from '@/server/accounting/default-office'
 import { requestMeta, writeAudit } from '@/server/audit'
 import type { OrgContext } from '@/server/auth/context'
+import {
+  assertStoreVisible,
+  filterByAllowedStores,
+  storeIdWhere,
+} from '@/server/auth/store-scope'
 import { db, type Tx } from '@/server/db'
 import { conflict, notFound, precondition } from '@/server/errors'
 import * as accountService from '@/server/services/account.service'
@@ -39,7 +44,7 @@ function cleanOptional(value: string | undefined): string | null {
 
 export async function list(ctx: OrgContext) {
   return db.store.findMany({
-    where: { orgId: ctx.orgId, isActive: true },
+    where: { orgId: ctx.orgId, isActive: true, ...storeIdWhere(ctx) },
     select: {
       id: true,
       name: true,
@@ -380,11 +385,12 @@ export async function restoreOfficeDefaultInTx(
 
 export async function columns(ctx: OrgContext): Promise<StoreColumn[]> {
   await ensureOffice(ctx)
-  return db.store.findMany({
+  const stores = await db.store.findMany({
     where: { orgId: ctx.orgId, isActive: true },
     select: STORE_COLUMN,
     orderBy: [{ isOffice: 'desc' }, { name: 'asc' }],
   })
+  return filterByAllowedStores(ctx, stores)
 }
 
 /** Quantity of every tracked item in every store. Null movements count at the office. */
@@ -564,6 +570,7 @@ export async function networkTotals(ctx: OrgContext) {
  * (each of which hits quantities + valuation) on the same page.
  */
 export async function dashboard(ctx: OrgContext, id: string, view: StoreView = 'all') {
+  assertStoreVisible(ctx, id)
   const store = await db.store.findFirst({
     where: { id, orgId: ctx.orgId, isActive: true },
     select: {

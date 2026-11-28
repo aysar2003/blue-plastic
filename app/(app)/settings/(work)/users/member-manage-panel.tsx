@@ -41,6 +41,7 @@ import {
   memberAvatarStyle,
   memberInitials,
 } from './member-ui'
+import type { StoreOption } from './store-limit-picker'
 import type { UsersTableRow } from './users-table'
 
 export type ManageSection = 'profile' | 'access' | 'status' | 'security' | 'more' | 'danger'
@@ -94,6 +95,8 @@ export function MemberManagePanel({
   sections = ALL_SECTIONS,
   days = 30,
   performance,
+  viewerIsSystemOwner = false,
+  stores = [],
   onClose,
 }: {
   member: UsersTableRow
@@ -105,6 +108,8 @@ export function MemberManagePanel({
   sections?: ManageSection[]
   days?: PerformancePeriodDays
   performance?: MemberPerformanceStrip | null
+  viewerIsSystemOwner?: boolean
+  stores?: StoreOption[]
   onClose?: () => void
 }) {
   const show = (section: ManageSection) => sections.includes(section)
@@ -116,11 +121,13 @@ export function MemberManagePanel({
   const [resetOpen, setResetOpen] = useState(false)
 
   const readOnly = !member.canManageRow
-  const lockReason = member.isOwner
-    ? 'Owner access is fixed. Transfer ownership to change this person.'
-    : member.isSelf
-      ? 'You cannot change your own access from here.'
-      : null
+  const lockReason = member.isSystemOwner
+    ? 'Console system owner — managed from System users, not as company staff.'
+    : member.isOwner
+      ? 'Owner access is fixed. Transfer ownership to change this person.'
+      : member.isSelf
+        ? 'You cannot change your own access from here.'
+        : null
 
   function run(
     fn: () => Promise<{ ok: boolean; error?: { message: string } }>,
@@ -190,6 +197,11 @@ export function MemberManagePanel({
                   {member.roleLabel}
                 </span>
                 <span className="text-xs text-muted-foreground">{member.statusLabel}</span>
+                {member.storeLabels.length > 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    · {member.storeLabels.join(', ')}
+                  </span>
+                ) : null}
                 {member.customPermissionNote ? (
                   <span className="text-xs text-muted-foreground">· {member.customPermissionNote}</span>
                 ) : null}
@@ -212,9 +224,18 @@ export function MemberManagePanel({
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
         {lockReason && (show('access') || show('status') || show('security') || show('danger') || show('profile')) ? (
-          <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-100/90 dark:text-amber-100/90">
-            {lockReason}
-          </p>
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-100/90 dark:text-amber-100/90">
+            <p>{lockReason}</p>
+            {member.isSystemOwner && viewerIsSystemOwner ? (
+              <Link
+                href={`/databases/users?user=${member.userId}`}
+                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline"
+              >
+                Open in System users
+                <ExternalLinkIcon className="size-3" />
+              </Link>
+            ) : null}
+          </div>
         ) : null}
 
         {performance ? (
@@ -512,8 +533,10 @@ export function MemberManagePanel({
             name={member.name}
             initialRole={member.role}
             initialPermissions={member.permissionsOverride}
+            initialStoreIds={member.storeIds}
             roles={roles}
             roleTemplates={roleTemplates}
+            stores={stores}
           />
           <ResetWorkPasswordDialog
             open={resetOpen}

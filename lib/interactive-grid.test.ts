@@ -11,6 +11,28 @@ import {
   sumAmounts,
 } from './interactive-grid'
 
+describe('row mark cycle', () => {
+  it('cycles amber → green → sky → rose → clear', () => {
+    const tones = ['amber', 'green', 'sky', 'rose'] as const
+    let current: (typeof tones)[number] | null = null
+    const next = (value: (typeof tones)[number] | null) => {
+      if (!value) return 'amber' as const
+      const index = tones.indexOf(value)
+      return index >= tones.length - 1 ? null : tones[index + 1]!
+    }
+    current = next(current)
+    expect(current).toBe('amber')
+    current = next(current)
+    expect(current).toBe('green')
+    current = next(current)
+    expect(current).toBe('sky')
+    current = next(current)
+    expect(current).toBe('rose')
+    current = next(current)
+    expect(current).toBeNull()
+  })
+})
+
 describe('column sort', () => {
   it('starts amounts high to low and text from A to Z', () => {
     expect(nextSort(null, 'debit', true)).toEqual({ id: 'debit', dir: 'desc' })

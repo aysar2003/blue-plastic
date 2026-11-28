@@ -6,7 +6,17 @@ import { useRouter } from 'next/navigation'
 import { RegisterLock, writeRegisterLocked } from '@/components/pos/register-lock'
 
 /** Full-screen lock for one register. Unlock returns to that till. */
-export function RegisterLockPage({ orgName, registerId }: { orgName: string; registerId: string }) {
+export function RegisterLockPage({
+  orgName,
+  registerId,
+  hasLogo = false,
+  logoVersion = null,
+}: {
+  orgName: string
+  registerId: string
+  hasLogo?: boolean
+  logoVersion?: Date | string | number | null
+}) {
   const router = useRouter()
 
   useEffect(() => {
@@ -16,6 +26,8 @@ export function RegisterLockPage({ orgName, registerId }: { orgName: string; reg
   return (
     <RegisterLock
       orgName={orgName}
+      hasLogo={hasLogo}
+      logoVersion={logoVersion}
       onUnlock={() => {
         writeRegisterLocked(registerId, false)
         router.push(`/pos/${registerId}`)

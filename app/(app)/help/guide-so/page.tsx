@@ -68,8 +68,9 @@ const FLOWS: { title: string; steps: { text: string; href?: string }[] }[] = [
     steps: [
       { text: 'Bill = weli lagu leeyahay. Expense = horay loo bixiyey.', href: '/purchases/bills/new' },
       { text: 'Kharash = categories; alaab = items (kaliya items kayd dhaqaajiyaan).', href: '/purchases/bills/new' },
+      { text: 'Qiimo qalad bill posted: fur → Edit → beddel → Save (sida QuickBooks). Tirada isma beddelo; cost iyo AP waa la saxaa. Haddii Edit ma muuqdo, marka hore ka saar payment.', href: '/purchases/bills' },
       { text: 'Bixi biilal ka Bill payments — hal payment biilal badan.', href: '/bill-payments/new' },
-      { text: 'Vendor credit waxay yareysaa waxa aad ku leedahay.', href: '/purchases/vendor-credits/new' },
+      { text: 'Vendor credit = credit note vendor — ha u isticmaalin beddelka qiimaha bill asalka ah.', href: '/purchases/vendor-credits/new' },
     ],
   },
   {

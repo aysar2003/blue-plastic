@@ -92,6 +92,7 @@ export async function makeOrg(
       canConnect: false,
       systemOwnerBreakGlass: false,
       portalCustomerId: null,
+      allowedStoreIds: null,
       features: DEFAULT_FEATURE_FLAGS,
       organization: {
         ...orgFields,

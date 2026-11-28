@@ -1,7 +1,12 @@
+import { type DocumentTemplate } from '@/lib/document-template'
+import { merchantAccent, merchantPdfLetterhead } from '@/lib/merchant-pdf'
 import { buildTextPdf, PDF_PAGE, type PdfRow } from '@/lib/pdf-text'
 
 export function renderPayslipPdf(input: {
   orgName: string
+  orgAddress?: string[]
+  orgPhone?: string | null
+  orgEmail?: string | null
   number: string
   employeeName: string
   department: string | null
@@ -14,14 +19,23 @@ export function renderPayslipPdf(input: {
   ytdGross: string
   ytdNet: string
   lines: { label: string; amount: string; kind: string; affectsNet: boolean }[]
+  template?: DocumentTemplate | null
 }): Uint8Array {
   const rows: PdfRow[] = [
-    { size: 16, runs: [{ text: input.orgName, bold: true }] },
-    { size: 11, runs: [{ text: `Payslip ${input.number}` }] },
+    ...merchantPdfLetterhead({
+      orgName: input.orgName,
+      orgAddress: input.orgAddress,
+      orgPhone: input.orgPhone,
+      orgEmail: input.orgEmail,
+      accent: merchantAccent(input.template),
+    }),
+    { size: 11, runs: [{ text: `Payslip ${input.number}`, bold: true }] },
     {
       runs: [
-        { text: input.employeeName, bold: true },
-        { text: input.department ? ` · ${input.department}` : '' },
+        {
+          text: input.department ? `${input.employeeName} · ${input.department}` : input.employeeName,
+          bold: true,
+        },
       ],
     },
     { runs: [{ text: `${input.periodStart} – ${input.periodEnd}` }], rule: true },

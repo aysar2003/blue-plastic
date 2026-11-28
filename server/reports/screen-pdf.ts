@@ -46,11 +46,12 @@ export async function renderAuthenticatedPagePdf(
     if (cookies.length > 0) await page.setCookie(...cookies)
     await page.goto(pageUrl, { waitUntil: 'domcontentloaded', timeout: 55_000 })
     await page.waitForSelector(PAPER_SELECTOR, { timeout: 20_000 })
+    // @page in the print sheet already sets 12mm — zero here so columns keep width.
     const pdf = await page.pdf({
       printBackground: true,
       preferCSSPageSize: true,
       format: 'A4',
-      margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' },
+      margin: { top: '0', bottom: '0', left: '0', right: '0' },
     })
     if (pdf.length < 500) throw new Error('Empty PDF')
     return Buffer.from(pdf)
