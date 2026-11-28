@@ -6,6 +6,9 @@ import { LAUNCHER_APPS } from '@/components/layout/launcher-apps'
 
 /** Map each home-app front door to the route file that must exist. */
 const DOOR_PAGE: Record<string, string> = {
+  education: 'app/(app)/education/page.tsx',
+  hospital: 'app/(app)/hospital/page.tsx',
+  hospitality: 'app/(app)/hospitality/page.tsx',
   pos: 'app/(app)/pos/page.tsx',
   sales: 'app/(app)/sales/page.tsx',
   projects: 'app/(app)/projects/page.tsx',
@@ -22,6 +25,7 @@ const DOOR_PAGE: Record<string, string> = {
   journals: 'app/(app)/journals/page.tsx',
   reports: 'app/(app)/reports/page.tsx',
   analytics: 'app/(app)/analytics/page.tsx',
+  snapshots: 'app/(app)/reports/snapshot/page.tsx',
   'bill-payments': 'app/(app)/bill-payments/page.tsx',
   periods: 'app/(app)/periods/page.tsx',
   calendar: 'app/(app)/calendar/page.tsx',
@@ -46,6 +50,9 @@ describe('launcher front doors', () => {
 
   it('points each app at its own hub — not a nested expense/invoice deep link', () => {
     const expected: Record<string, string> = {
+      education: '/education',
+      hospital: '/hospital',
+      hospitality: '/hospitality',
       pos: '/pos',
       sales: '/sales',
       projects: '/projects',
@@ -62,6 +69,7 @@ describe('launcher front doors', () => {
       journals: '/journals',
       reports: '/reports',
       analytics: '/analytics',
+      snapshots: '/reports/snapshot',
       'bill-payments': '/bill-payments',
       periods: '/periods',
       calendar: '/calendar',

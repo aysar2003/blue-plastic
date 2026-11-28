@@ -276,6 +276,7 @@ Verticals / POS / payroll: **W7+** marka core xasilo.
 
 | Taariikh | Waxa | Natiijo |
 | --- | --- | --- |
+| 2026-11-28 | Agent ran readiness + Playwright + DB UAT + typecheck/build + Vercel prod | **PASS** core — see [uat-results-2026-11-28.md](./uat-results-2026-11-28.md) · live: https://blue-plastic-orpin.vercel.app |
 | 2026-11-26 | Agent ran readiness + Playwright login + DB cycle UAT | **PASS** core — see [uat-results-2026-11-26.md](./uat-results-2026-11-26.md) |
 | | Authenticated browser walk | SKIP — needs `E2E_EMAIL` / `E2E_PASSWORD` |
 

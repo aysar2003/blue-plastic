@@ -146,7 +146,7 @@ export const DEFAULT_TEMPLATE_LOOK: TemplateLook = {
   fontFamily: TEMPLATE_LOOK_FONTS[0].id,
   fontSize: 14,
   fontWeight: 'normal',
-  accent: '#1eb8ae',
+  accent: '#38bdf8',
   borderColor: '#cbd5e1',
   borderWidth: 1,
   showLogo: true,

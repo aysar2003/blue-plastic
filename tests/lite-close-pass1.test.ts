@@ -43,7 +43,7 @@ describe('lite close pass 1', () => {
     expect(getPack('ngo')?.inScope).toContain('Fund BS by class')
     expect(getPack('professional_services')?.inScope).toContain('WIP write-up / write-down')
     expect(getPack('construction')?.inScope).toContain('Site store link')
-    expect(getPack('manufacturing')?.inScope).toContain('Weekday capacity calendar')
+    expect(getPack('manufacturing')?.inScope).toContain('Weekday capacity overload flag')
     expect(getPack('distribution')?.inScope).toContain('Dock appointments')
     expect(getPack('retail')?.inScope).toContain('Named price lists & % promos')
   })

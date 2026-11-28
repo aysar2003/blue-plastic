@@ -27,13 +27,9 @@ export function hexToPdfRgb(hex: string): PdfRgb {
   ] as const
 }
 
-/** Soft wash for alternating line rows (~16% accent on white). */
-export function accentWashRgb(accent: PdfRgb): PdfRgb {
-  return [
-    accent[0] * 0.16 + 0.84,
-    accent[1] * 0.16 + 0.84,
-    accent[2] * 0.16 + 0.84,
-  ] as const
+/** Soft light-sky wash for alternating line rows (#f0f9ff). */
+export function accentWashRgb(_accent?: PdfRgb): PdfRgb {
+  return [240 / 255, 249 / 255, 255 / 255] as const
 }
 
 export function merchantAccent(

@@ -54,11 +54,45 @@ const env = {
 const dbHost = hostOf(env.DATABASE_URL)
 const directHost = hostOf(env.DIRECT_URL)
 
+function portOf(url) {
+  if (!url) return null
+  try {
+    return new URL(url.replace(/^postgresql:/i, 'http:')).port || null
+  } catch {
+    return null
+  }
+}
+
+function hasParam(url, key, value) {
+  if (!url) return false
+  try {
+    const x = new URL(url.replace(/^postgresql:/i, 'http:'))
+    return value == null ? x.searchParams.has(key) : x.searchParams.get(key) === value
+  } catch {
+    return false
+  }
+}
+
+const warnings = []
+if (dbHost && /pooler\.supabase\.com$/i.test(dbHost) && portOf(env.DATABASE_URL) !== '6543') {
+  warnings.push('DATABASE_URL should use Supabase transaction pooler port 6543')
+}
+if (env.DATABASE_URL && !hasParam(env.DATABASE_URL, 'sslmode', 'require')) {
+  warnings.push('DATABASE_URL should include sslmode=require')
+}
+if (directHost && /pooler\.supabase\.com$/i.test(directHost)) {
+  warnings.push(
+    'DIRECT_URL still points at the pooler host — use db.<project>.supabase.co:5432 for migrations',
+  )
+}
+
 const report = {
   hasDatabaseUrl: Boolean(env.DATABASE_URL),
   hasDirectUrl: Boolean(env.DIRECT_URL),
   dbHost,
   directHost,
+  dbPort: portOf(env.DATABASE_URL),
+  directPort: portOf(env.DIRECT_URL),
   dbProvider: providerHint(dbHost),
   hasAuthSecret: Boolean(env.AUTH_SECRET),
   hasAppUrl: Boolean(env.APP_URL),
@@ -71,6 +105,7 @@ const report = {
   readyForFileUploads: Boolean(
     env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET,
   ),
+  warnings,
 }
 
 console.log(JSON.stringify(report, null, 2))

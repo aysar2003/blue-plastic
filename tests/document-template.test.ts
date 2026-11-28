@@ -6,7 +6,7 @@ describe('document template', () => {
   it('hides the classic paper until settings turn it on', () => {
     expect(parseDocumentTemplate(null).showClassicPaper).toBe(false)
     expect(parseDocumentTemplate(null).paperStyle).toBe('merchant')
-    expect(parseDocumentTemplate(null).accent).toBe('#1eb8ae')
+    expect(parseDocumentTemplate(null).accent).toBe('#38bdf8')
   })
 
   it('keeps bank lines and drops blanks', () => {

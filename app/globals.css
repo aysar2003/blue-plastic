@@ -109,21 +109,22 @@
   --border: #c7d2fe;
 }
 
-/* Portal door — sky primary on the same navy desk. */
+/* Portal door — emerald (far from company cyan; staff keeps champagne). */
 .login-dark.login-portal {
-  --primary: #38bdf8;
-  --primary-foreground: #070b14;
-  --accent: rgb(56 189 248 / 14%);
-  --accent-foreground: #7dd3fc;
-  --ring: #38bdf8;
+  --primary: #34d399;
+  --primary-foreground: #042f1e;
+  --accent: rgb(52 211 153 / 14%);
+  --accent-foreground: #6ee7b7;
+  --ring: #34d399;
 }
 
 .login-light.login-portal {
-  --primary: #0284c7;
+  --primary: #059669;
   --primary-foreground: #ffffff;
-  --accent: #e0f2fe;
-  --accent-foreground: #0369a1;
-  --ring: #38bdf8;
+  --accent: #ecfdf5;
+  --accent-foreground: #065f46;
+  --ring: #10b981;
+  --border: #a7f3d0;
 }
 
 /*
@@ -3711,7 +3712,7 @@ html.ai .app-atmosphere > svg {
   margin: 0;
   padding: 0;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.3;
 }
 
 .odoo-report-paper .o_company_name {
@@ -3726,18 +3727,19 @@ html.ai .app-atmosphere > svg {
 .odoo-report-paper .o_report_header {
   position: relative;
   z-index: 1;
-  margin-bottom: 1rem;
+  margin-bottom: 0.65rem;
 }
 
 .odoo-report-paper .o_header_row {
   display: flex;
   justify-content: space-between;
-  gap: 1.25rem;
+  align-items: flex-start;
+  gap: 1rem;
 }
 
 .odoo-report-paper .o_header_row_between {
   align-items: center;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.45rem;
 }
 
 .odoo-report-paper .o_header_left,
@@ -3859,12 +3861,12 @@ html.ai .app-atmosphere > svg {
   /* Band (174) + folder tab (3rem) — clears company from the Invoice tab. */
   min-height: calc(174px + 3rem);
   padding-top: 0;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.85rem;
 }
 
 .odoo-report-paper.o_report_layout_wave .o_report_header {
-  padding-top: 0.5rem;
-  min-height: 8rem;
+  padding-top: 0.35rem;
+  min-height: 7rem;
 }
 
 .odoo-report-paper .o_report_article {
@@ -3873,16 +3875,30 @@ html.ai .app-atmosphere > svg {
 }
 
 .odoo-report-paper .o_informations {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.25rem;
-  margin-bottom: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 0.55rem;
+}
+
+.odoo-report-paper .o_informations > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 55%;
+}
+
+.odoo-report-paper .o_info_meta {
+  flex: 0 0 auto;
+  max-width: 42%;
+  text-align: right;
+  line-height: 1.25;
 }
 
 .odoo-report-paper .o_informations_panel {
   border: 2px solid var(--o-primary);
   border-radius: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 0.55rem 0.85rem;
   background: var(--o-info-wash);
 }
 
@@ -3909,58 +3925,161 @@ html.ai .app-atmosphere > svg {
 
 .odoo-report-paper .o_doc_title {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 800;
+  line-height: 1.15;
 }
 
 .odoo-report-paper .o_doc_number {
-  margin: 0.2rem 0 0;
+  margin: 0.1rem 0 0;
   font-weight: 600;
+  line-height: 1.2;
 }
 
 .odoo-report-paper .o_doc_barcode {
-  margin-top: 0.35rem;
+  margin-top: 0.2rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.odoo-report-paper .o_doc_barcode > * {
+  max-width: 100%;
 }
 
 .odoo-report-paper .o_doc_status {
-  margin: 0.35rem 0 0;
+  margin: 0.2rem 0 0;
   font-size: 11px;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .odoo-report-paper .o_doc_dates {
-  margin: 0.75rem 0 0;
+  margin: 0.35rem 0 0;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.2rem;
+  justify-items: end;
 }
 
 .odoo-report-paper .o_doc_dates dt {
   margin: 0;
   font-size: 11px;
   color: #6c757d;
+  line-height: 1.2;
 }
 
 .odoo-report-paper .o_doc_dates dd {
   margin: 0;
   font-weight: 600;
+  line-height: 1.25;
 }
 
-.odoo-report-paper .o_layout_document_title {
-  margin: 0 0 0.75rem;
-  font-size: 1.5rem;
-  font-weight: 800;
+.odoo-report-paper .o_invoice_body {
+  margin-top: 0.15rem;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.odoo-report-paper .o_invoice_body .o_main_table {
+  margin-top: 0;
+  border: 0;
+}
+
+.odoo-report-paper .o_invoice_body .o_main_table thead th {
+  background: transparent;
+  border: 0;
+  border-bottom: 0;
+}
+
+.odoo-report-paper .o_invoice_body .o_main_table th,
+.odoo-report-paper .o_invoice_body .o_main_table td {
+  border: 0 !important;
+}
+
+.odoo-report-paper .o_invoice_body .o_main_table tbody tr {
+  border: 0 !important;
+  border-top: 0 !important;
+}
+
+.odoo-report-paper .o_invoice_body .o_settlement_attached {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  align-items: start;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.25rem;
+  padding: 0.35rem 0;
+  border-top: 0;
+  background: transparent;
+}
+
+.odoo-report-paper .o_invoice_body .o_settlement_attached .o_settlement_payto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.odoo-report-paper .o_invoice_body .o_settlement_attached .o_settle_modern,
+.odoo-report-paper .o_invoice_body .o_settlement_attached .o_settlement_figures {
+  width: 100%;
+  margin: 0;
+  border-color: color-mix(in srgb, var(--o-primary) 16%, #dfe7ee);
+  background: color-mix(in srgb, var(--o-primary) 7%, #ffffff);
+  box-shadow: none;
+}
+
+.odoo-report-paper .o_invoice_body .o_account_block {
+  max-width: 20rem;
+  width: 100%;
+  border-color: color-mix(in srgb, var(--o-primary) 16%, #dfe7ee);
+  background: color-mix(in srgb, var(--o-primary) 7%, #ffffff);
+  box-shadow: none;
+}
+
+.odoo-report-paper .o_invoice_body .o_customer_account {
+  max-width: 14.5rem;
+  width: auto;
+  border-color: color-mix(in srgb, var(--o-primary) 16%, #dfe7ee);
+  background: color-mix(in srgb, var(--o-primary) 7%, #ffffff);
+  box-shadow: none;
+}
+
+.odoo-report-paper.o_table_boxed .o_invoice_body .o_main_table,
+.odoo-report-paper.o_table_boxed-rounded .o_invoice_body .o_main_table {
+  border: 0;
+  border-radius: 0;
+}
+
+.odoo-report-paper.o_table_boxed-rounded .o_invoice_body .o_main_table thead th:first-child,
+.odoo-report-paper.o_table_boxed-rounded .o_invoice_body .o_main_table thead th:last-child,
+.odoo-report-paper.o_table_boxed-rounded .o_invoice_body .o_main_table tbody tr:last-child td:first-child,
+.odoo-report-paper.o_table_boxed-rounded .o_invoice_body .o_main_table tbody tr:last-child td:last-child {
+  border-radius: 0;
 }
 
 .odoo-report-paper .o_main_table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 0.5rem;
+  margin-top: 0.15rem;
 }
 
 .odoo-report-paper .o_main_table th,
 .odoo-report-paper .o_main_table td {
-  padding: 0.45rem 0.55rem;
+  padding: 0.2rem 0.45rem;
   vertical-align: top;
+}
+
+.odoo-report-paper .o_main_table tbody tr:nth-child(odd) td {
+  background: #f0f9ff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.odoo-report-paper .o_main_table tbody tr:nth-child(even) td {
+  background: #ffffff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 
 .odoo-report-paper .o_main_table .num {
@@ -3982,17 +4101,29 @@ html.ai .app-atmosphere > svg {
 }
 
 .odoo-report-paper.o_table_striped .o_main_table tbody tr:nth-child(odd) td {
-  background: rgb(233 236 239 / 0.5);
+  background: #f0f9ff;
+}
+
+.odoo-report-paper.o_table_striped .o_main_table tbody tr:nth-child(even) td {
+  background: #ffffff;
 }
 
 .odoo-report-paper.o_table_striped .o_main_table tbody tr {
-  border-top: 1px solid #e9ecef;
+  border-top: 0;
+}
+
+.odoo-report-paper.o_table_standard .o_invoice_body .o_main_table thead,
+.odoo-report-paper.o_table_bold .o_invoice_body .o_main_table thead th,
+.odoo-report-paper.o_table_bold .o_invoice_body .o_main_table tbody tr:last-child td {
+  border: 0;
+  border-top: 0;
+  border-bottom: 0;
 }
 
 .odoo-report-paper.o_table_boxed .o_main_table,
 .odoo-report-paper.o_table_boxed-rounded .o_main_table {
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
+  border: 1px solid #495057;
 }
 
 .odoo-report-paper.o_table_boxed .o_main_table th,
@@ -4008,6 +4139,13 @@ html.ai .app-atmosphere > svg {
   background: #f8f9fa;
 }
 
+.odoo-report-paper.o_table_boxed-rounded .o_main_table {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
 .odoo-report-paper.o_table_boxed-rounded .o_main_table thead th:first-child {
   border-top-left-radius: 0.5rem;
 }
@@ -4016,10 +4154,18 @@ html.ai .app-atmosphere > svg {
   border-top-right-radius: 0.5rem;
 }
 
+.odoo-report-paper.o_table_boxed-rounded .o_main_table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 0.5rem;
+}
+
+.odoo-report-paper.o_table_boxed-rounded .o_main_table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 0.5rem;
+}
+
 .odoo-report-paper.o_report_layout_bubble .o_main_table thead th {
-  background: var(--o-primary);
-  color: var(--o-head-ink);
-  border-color: var(--o-primary);
+  background: var(--o-sky-band, #bae6fd);
+  color: var(--o-sky-band-ink, #0c4a6e);
+  border-color: var(--o-sky-band, #bae6fd);
 }
 
 .odoo-report-paper.o_report_layout_boxed .o_total.o_total td,
@@ -4028,21 +4174,268 @@ html.ai .app-atmosphere > svg {
   color: var(--o-head-ink);
 }
 
-.odoo-report-paper .o_totals_wrap {
+.odoo-report-paper .o_settlement {
   display: grid;
-  grid-template-columns: 1fr 15rem;
-  gap: 1.25rem;
-  margin-top: 1.25rem;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  gap: 0.65rem 1rem;
+  margin-top: 0.45rem;
+  align-items: end;
 }
 
-.odoo-report-paper .o_terms {
+.odoo-report-paper .o_settlement.o_settlement_attached {
+  margin-top: 0;
+}
+
+.odoo-report-paper .o_settlement_payto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 12px;
+  color: #3d4c5c;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.odoo-report-paper .o_customer_account {
+  max-width: 14.5rem;
+  padding: 0.35rem 0.55rem 0.4rem;
+  border-radius: 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--o-settle-accent, var(--o-primary)) 22%, #e2e8ee);
+  background: var(--o-settle-wash, #f4faf9);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.odoo-report-paper .o_customer_account_kicker {
+  margin: 0 0 0.2rem;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--o-settle-accent, var(--o-primary)) 75%, #5a6876);
+}
+
+.odoo-report-paper .o_customer_account_rows {
+  margin: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.odoo-report-paper .o_customer_account_rows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.65rem;
+}
+
+.odoo-report-paper .o_customer_account_rows dt {
+  margin: 0;
+  font-size: 10.5px;
+  color: #6b7785;
+}
+
+.odoo-report-paper .o_customer_account_rows dd {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #1a2330;
+  white-space: nowrap;
+}
+
+.odoo-report-paper .o_customer_standing {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.odoo-report-paper .o_customer_standing dt {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-size: 9.5px;
+  color: var(--o-settle-accent, var(--o-primary));
+}
+
+.odoo-report-paper .o_customer_standing dd {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--o-settle-accent, var(--o-primary));
+}
+
+.odoo-report-paper .o_customer_account_hint {
+  margin: 0.25rem 0 0;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: #8a96a3;
+}
+
+.odoo-report-paper .o_settlement_figures {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Modern remittance: quiet rows + one clear balance figure */
+.odoo-report-paper .o_settle_modern {
+  min-width: 0;
+  padding: 0.55rem 0.75rem 0.6rem;
+  border-radius: 0.6rem;
+  background: var(--o-settle-wash, #f4faf9);
+  border: 1px solid color-mix(in srgb, var(--o-settle-accent, var(--o-primary)) 22%, #e2e8ee);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.odoo-report-paper .o_settle_kicker {
+  margin: 0 0 0.35rem;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--o-settle-accent, var(--o-primary)) 75%, #5a6876);
+}
+
+.odoo-report-paper .o_settle_rows {
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.odoo-report-paper .o_settle_rows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.odoo-report-paper .o_settle_rows dt {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7785;
+}
+
+.odoo-report-paper .o_settle_rows dd {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #1a2330;
+  white-space: nowrap;
+}
+
+.odoo-report-paper .o_settle_payment dt,
+.odoo-report-paper .o_settle_payment dd {
+  color: #5b6b7c;
+  font-weight: 500;
+}
+
+.odoo-report-paper .o_settle_balance {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid color-mix(in srgb, var(--o-settle-accent, var(--o-primary)) 28%, #d9e2ea);
+}
+
+.odoo-report-paper .o_settle_balance span {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--o-settle-accent, var(--o-primary));
+}
+
+.odoo-report-paper .o_settle_balance strong {
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--o-settle-accent, var(--o-primary));
+  white-space: nowrap;
+}
+
+.odoo-report-paper .o_settle_modern_paid {
+  background: color-mix(in srgb, #059669 8%, #ffffff);
+  border-color: color-mix(in srgb, #059669 22%, #d7ebe2);
+}
+
+.odoo-report-paper .o_settle_modern_paid .o_settle_kicker,
+.odoo-report-paper .o_settle_modern_paid .o_settle_balance span,
+.odoo-report-paper .o_settle_modern_paid .o_settle_balance strong {
+  color: #047857;
+}
+
+.odoo-report-paper .o_settle_modern_paid .o_settle_balance {
+  border-top-color: color-mix(in srgb, #059669 24%, #d7ebe2);
+}
+
+.odoo-report-paper .o_account_block {
+  margin: 0;
+  max-width: 20rem;
+  padding: 0.55rem 0.75rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--o-primary) 22%, #e2e8ee);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--o-primary) 6%, #ffffff);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.odoo-report-paper .o_account_heading {
+  margin: 0 0 0.35rem;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+}
+
+.odoo-report-paper .o_account_list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.odoo-report-paper .o_account_list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #2a3642;
+  font-size: 12px;
+}
+
+.odoo-report-paper .o_account_list li:last-child {
+  padding-bottom: 0;
+}
+
+.odoo-report-paper .o_account_number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #1a2330;
+}
+
+.odoo-report-paper .o_account_note {
+  margin: 0.5rem 0 0;
+  padding-top: 0.4rem;
+  border-top: 1px solid color-mix(in srgb, var(--o-primary) 18%, #e8eef3);
+  white-space: pre-wrap;
   font-size: 12px;
   color: #6c757d;
 }
 
-.odoo-report-paper .o_terms ul {
-  margin: 0.5rem 0 0;
-  padding-left: 1rem;
+.odoo-report-paper .o_terms_text {
+  margin: 0.55rem 0 0;
+  color: #6c757d;
 }
 
 .odoo-report-paper .o_total_table {
@@ -4051,35 +4444,69 @@ html.ai .app-atmosphere > svg {
 }
 
 .odoo-report-paper .o_total_table td {
-  padding: 0.35rem 0.5rem;
+  padding: 0.22rem 0.35rem;
+  font-size: 12.5px;
+  color: #5a6876;
 }
 
+.odoo-report-paper .o_total_table td:first-child {
+  text-align: left;
+  padding-right: 0.75rem;
+}
+
+.odoo-report-paper .o_total_table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #1a2330;
+}
+
+.odoo-report-paper .o_total_table .o_sub_total td,
 .odoo-report-paper .o_total_table .o_total td {
   border-top: 1px solid #dee2e6;
+  padding-top: 0.4rem;
+  color: #1a2330;
+}
+
+.odoo-report-paper .o_total_table .o_paid_row td {
+  color: #5b6b7c;
 }
 
 .odoo-report-paper .o_report_footer {
   position: relative;
   z-index: 1;
-  margin-top: 1.5rem;
+  margin-top: 2.25rem;
 }
 
 .odoo-report-paper .o_footer_content {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 1.25rem;
   border-top: 1px solid #dee2e6;
-  padding-top: 0.5rem;
+  padding-top: 0.65rem;
   font-size: 12px;
+  text-align: right;
 }
 
 .odoo-report-paper.o_report_layout_wave .o_footer_content,
 .odoo-report-paper.o_report_layout_bubble .o_footer_content {
   border-top: 0;
-  text-align: center;
+  text-align: right;
   flex-direction: column;
-  align-items: center;
-  padding-top: 2rem;
+  align-items: flex-end;
+  padding-top: 1.75rem;
+}
+
+.odoo-report-paper .o_footer_left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  text-align: right;
+}
+
+.odoo-report-paper .o_footer_right {
+  text-align: right;
 }
 
 .odoo-report-paper .text-muted {
@@ -4091,6 +4518,17 @@ html.ai .app-atmosphere > svg {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
     box-shadow: none !important;
+  }
+
+  .odoo-report-paper .o_invoice_body,
+  .odoo-report-paper .o_invoice_body .o_main_table thead th,
+  .odoo-report-paper .o_invoice_body .o_main_table tbody td,
+  .odoo-report-paper .o_invoice_body .o_settlement_attached,
+  .odoo-report-paper .o_invoice_body .o_account_block,
+  .odoo-report-paper .o_invoice_body .o_customer_account,
+  .odoo-report-paper .o_invoice_body .o_settle_modern {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
 }
 

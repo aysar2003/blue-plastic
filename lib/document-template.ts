@@ -136,8 +136,15 @@ export type DocumentTemplate = {
 /** Close to the invoice teal, shifted toward cyan so a vendor bill is obvious. */
 export const DEFAULT_VENDOR_ACCENT = '#0e7490'
 
+/** Light sky blue — soft band + quiet row wash. */
+export const SOFT_SKY_BAND = '#bae6fd'
+export const SOFT_SKY_BAND_INK = '#0c4a6e'
+export const SOFT_SKY_WASH = '#f0f9ff'
+/** Clear light sky for titles / marks. */
+export const LIGHT_SKY_ACCENT = '#38bdf8'
+
 export const DEFAULT_DOCUMENT_TEMPLATE: DocumentTemplate = {
-  accent: '#1eb8ae',
+  accent: LIGHT_SKY_ACCENT,
   vendorAccent: DEFAULT_VENDOR_ACCENT,
   banks: [],
   footerTitle: '',
@@ -187,9 +194,9 @@ export function parseDocumentTemplate(raw: unknown): DocumentTemplate {
   return base
 }
 
-/** A light wash of the accent, for alternating table rows. */
-export function accentWash(accent: string): string {
-  return `color-mix(in srgb, ${accent} 16%, white)`
+/** Soft light-sky wash for alternating table rows. */
+export function accentWash(_accent?: string): string {
+  return SOFT_SKY_WASH
 }
 
 /** Customer invoice colour, or the vendor colour when printing a bill. */

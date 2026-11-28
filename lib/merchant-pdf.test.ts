@@ -11,10 +11,11 @@ describe('merchant-pdf', () => {
     ])
   })
 
-  it('washes the accent toward white for row stripes', () => {
+  it('uses a soft light-sky wash for row stripes', () => {
     const wash = accentWashRgb([1, 0, 0])
-    expect(wash[0]).toBeCloseTo(0.16 + 0.84, 5)
-    expect(wash[1]).toBeCloseTo(0.84, 5)
+    expect(wash[0]).toBeCloseTo(240 / 255, 5)
+    expect(wash[1]).toBeCloseTo(249 / 255, 5)
+    expect(wash[2]).toBeCloseTo(255 / 255, 5)
   })
 
   it('puts the company name in the template accent colour', () => {

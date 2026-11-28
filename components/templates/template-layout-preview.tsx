@@ -26,7 +26,7 @@ export type TemplatePreviewKind =
 
 export function TemplateLayoutPreview({
   kind,
-  accent = '#1eb8ae',
+  accent = '#38bdf8',
   className,
   size = 'thumb',
   look,
@@ -303,7 +303,7 @@ function ReceiptMock({ width, tall }: { width: '80' | '58'; tall: boolean }) {
 
 function TradeMock({ tall, look }: { tall: boolean; look?: Partial<TemplateLook> }) {
   const pad = look?.density === 'compact' ? (tall ? 'p-3' : 'p-1.5') : tall ? 'p-4' : 'p-2'
-  const accent = look?.accent ?? '#1eb8ae'
+  const accent = look?.accent ?? '#38bdf8'
   return (
     <div className={cn('flex h-full flex-col bg-white text-slate-800', pad)}>
       <p className={cn('font-semibold', tall ? 'text-xs' : 'text-[8px]')}>Company</p>

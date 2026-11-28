@@ -41,7 +41,7 @@ describe('template look', () => {
 
   it('falls back safely', () => {
     expect(parseTemplateLook('nope').fontSize).toBe(14)
-    expect(parseTemplateLook(null, '#1eb8ae').accent).toBe('#1eb8ae')
+    expect(parseTemplateLook(null, '#0ea5e9').accent).toBe('#0ea5e9')
     expect(parseTemplateLook(null).headerStyle).toBe('line')
     expect(parseTemplateLook(null).presetId).toBe('professional')
   })

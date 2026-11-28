@@ -13,6 +13,8 @@ import {
   isOdooPaperLayout,
   isTradePaper,
   paperAccent,
+  SOFT_SKY_BAND,
+  SOFT_SKY_BAND_INK,
   type DocumentTemplate,
 } from '@/lib/document-template'
 import { orgLogoUrl, resolveBrandMark } from '@/lib/org-brand'
@@ -115,6 +117,9 @@ export function MerchantInvoice({
   }
   const accent = paperAccent(template, words?.party === 'Vendor' ? 'vendor' : 'customer')
   const wash = accentWash(accent)
+  /** Warm soft sky for header / total bands. */
+  const skyBand = SOFT_SKY_BAND
+  const skyBandInk = SOFT_SKY_BAND_INK
   const company = letterheadOf(organization)
   const logoSrc = orgLogoUrl(
     Boolean(organization.hasLogo || organization.logoStorageKey),
@@ -271,6 +276,9 @@ export function MerchantInvoice({
         template={template}
         config={config}
         baseCurrency={baseCurrency}
+        previousBalance={previousBalance}
+        currentBalance={currentBalance}
+        hideAccountBalance={hideAccountBalance}
         words={words}
       />
     )
@@ -335,8 +343,13 @@ export function MerchantInvoice({
       <table className="mx-8 mt-6 w-[calc(100%-4rem)] border-collapse text-[12px]">
         <thead>
           <tr
-            className="text-[11px] font-bold uppercase tracking-wide text-white"
-            style={{ background: accent, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+            className="text-[11px] font-bold uppercase tracking-wide"
+            style={{
+              background: skyBand,
+              color: skyBandInk,
+              printColorAdjust: 'exact',
+              WebkitPrintColorAdjust: 'exact',
+            }}
           >
             <th className="w-8 px-2 py-1.5 text-left font-bold">No</th>
             <th className="px-2 py-1.5 text-left font-bold">Item name</th>
@@ -432,33 +445,48 @@ export function MerchantInvoice({
         </div>
 
         <dl className="space-y-1 break-inside-avoid text-[12px]">
-          <Total label="Subtotal" value={money(document.subtotal)} accent={accent} />
+          <Total label="Subtotal" value={money(document.subtotal)} accent={skyBand} ink={skyBandInk} />
           {Number(document.discountAmount) > 0 ? (
-            <Total label="Discount" value={money(document.discountAmount)} accent={accent} />
+            <Total label="Discount" value={money(document.discountAmount)} accent={skyBand} ink={skyBandInk} />
           ) : null}
-          {Number(document.taxTotal) > 0 ? <Total label="Tax" value={money(document.taxTotal)} accent={accent} /> : null}
+          {Number(document.taxTotal) > 0 ? (
+            <Total label="Tax" value={money(document.taxTotal)} accent={skyBand} ink={skyBandInk} />
+          ) : null}
           {ledger ? (
             <>
-              <Total label="Debit (invoice)" value={money(debit)} accent={accent} strong />
+              <Total label="Debit (invoice)" value={money(debit)} accent={skyBand} ink={skyBandInk} strong />
               {credit.greaterThan('0.004') ? (
-                <Total label="Credit (payment)" value={money(credit)} accent={accent} />
+                <Total label="Credit (payment)" value={money(credit)} accent={skyBand} ink={skyBandInk} />
               ) : null}
-              <Total label="Balance" value={money(accountBalance)} accent={accent} strong />
+              <Total label="Balance" value={money(accountBalance)} accent={skyBand} ink={skyBandInk} strong />
             </>
           ) : (
             <>
               {priorQuotes ? (
                 <>
-                  <Total label="This quotation" value={money(document.total)} accent={accent} />
+                  <Total label="This quotation" value={money(document.total)} accent={skyBand} ink={skyBandInk} />
                   <Total
                     label="Previous quotations"
                     value={money(previousQuotationsTotal as string)}
-                    accent={accent}
+                    accent={skyBand}
+                    ink={skyBandInk}
                   />
-                  <Total label="Grand total" value={money(runningQuoteTotal)} accent={accent} strong />
+                  <Total
+                    label="Grand total"
+                    value={money(runningQuoteTotal)}
+                    accent={skyBand}
+                    ink={skyBandInk}
+                    strong
+                  />
                 </>
               ) : (
-                <Total label="Grand total" value={money(document.total)} accent={accent} strong />
+                <Total
+                  label="Grand total"
+                  value={money(document.total)}
+                  accent={skyBand}
+                  ink={skyBandInk}
+                  strong
+                />
               )}
               {hideAccountBalance ? null : (
                 <>
@@ -466,10 +494,17 @@ export function MerchantInvoice({
                     <Total
                       label="Amount paid"
                       value={`−${money(document.amountApplied)}`}
-                      accent={accent}
+                      accent={skyBand}
+                      ink={skyBandInk}
                     />
                   ) : null}
-                  <Total label="Balance due" value={money(document.balance)} accent={accent} strong />
+                  <Total
+                    label="Balance due"
+                    value={money(document.balance)}
+                    accent={skyBand}
+                    ink={skyBandInk}
+                    strong
+                  />
                 </>
               )}
             </>
@@ -732,17 +767,24 @@ function Total({
   label,
   value,
   accent,
+  ink = '#ffffff',
   strong,
 }: {
   label: string
   value: string
   accent: string
+  ink?: string
   strong?: boolean
 }) {
   return (
     <div
-      className="flex items-center justify-between gap-3 px-2 py-1 text-white"
-      style={{ background: accent, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+      className="flex items-center justify-between gap-3 px-2 py-1"
+      style={{
+        background: accent,
+        color: ink,
+        printColorAdjust: 'exact',
+        WebkitPrintColorAdjust: 'exact',
+      }}
     >
       <dt className={strong ? 'font-bold uppercase' : 'uppercase'}>{label}</dt>
       <dd className={`tabular ${strong ? 'font-bold' : ''}`}>{value}</dd>

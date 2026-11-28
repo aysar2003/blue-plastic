@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { letterheadOf } from '@/lib/letterhead'
+import { parsePaperChoice } from '@/lib/paper-choice'
 import { parsePaperMetaHidden } from '@/lib/paper-meta-fields'
 import { parsePrintInk } from '@/lib/print-ink'
 import { parsePrintLook } from '@/lib/print-look'
@@ -47,8 +48,8 @@ export async function GET(
     const printUrl = new URL(`${origin}/sales/${config.slug}/${id}/print`)
     printUrl.searchParams.set('ink', ink)
     if (look === 'luxury') printUrl.searchParams.set('look', 'luxury')
-    const paper = query.get('paper')
-    if (paper === 'trade' || paper === 'merchant') printUrl.searchParams.set('paper', paper)
+    const paper = parsePaperChoice(query.get('paper'))
+    if (paper) printUrl.searchParams.set('paper', paper)
     const screen = await renderAuthenticatedPagePdf(
       printUrl.toString(),
       request.headers.get('cookie') ?? '',

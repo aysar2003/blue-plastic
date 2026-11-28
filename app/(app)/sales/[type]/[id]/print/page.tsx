@@ -5,11 +5,13 @@ import {
   documentEmailBody,
   documentEmailSubject,
 } from '@/lib/document-email'
-import { formatMoney } from '@/lib/money'
+import { Decimal, formatMoney, ZERO } from '@/lib/money'
 import { documentStampLines } from '@/lib/document-stamp'
-import { bySlug } from '@/lib/sales-types'
+import { bySlug, paperShowsMoneyStatus } from '@/lib/sales-types'
 import { requireOrgContext } from '@/server/auth/context'
+import { db } from '@/server/db'
 import * as approvalService from '@/server/services/approval.service'
+import { subledgerBalances } from '@/server/services/contact.service'
 import * as organizationService from '@/server/services/organization.service'
 import * as salesService from '@/server/services/sales.service'
 import { longDate } from '@/components/sales/invoice-sheet'
@@ -50,6 +52,22 @@ export default async function PrintDocumentPage({
   const currency = document.currencyCode || ctx.organization.baseCurrency
   const customer = document.customer
   const money = (value: string | number) => formatMoney(value, currency)
+
+  // Previous = open A/R without this invoice's remaining balance.
+  // Balance = Previous + Invoice − Payment.
+  let previousBalance: string | null = null
+  let currentBalance: string | null = null
+  if (paperShowsMoneyStatus(document.type) && customer.id) {
+    const openMap = await subledgerBalances(db, ctx, 'customer', [customer.id])
+    const open = openMap.get(customer.id) ?? ZERO
+    const remaining = new Decimal(document.balance || 0)
+    const previous = open.minus(remaining)
+    previousBalance = previous.toFixed(2)
+    currentBalance = previous
+      .plus(document.total || 0)
+      .minus(document.amountApplied || 0)
+      .toFixed(2)
+  }
 
   const shareBody = documentEmailBody({
     partyName: customer.displayName,
@@ -113,6 +131,8 @@ export default async function PrintDocumentPage({
         config={config}
         baseCurrency={ctx.organization.baseCurrency}
         approval={approval}
+        previousBalance={previousBalance}
+        currentBalance={currentBalance}
         hideAccountBalance={document.type === 'QUOTATION'}
       />
     </div>

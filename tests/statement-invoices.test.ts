@@ -170,7 +170,7 @@ describe('invoice by invoice', () => {
     const billHtml = renderToStaticMarkup(
       createElement(StatementInvoices, { ...paper, documents, part: 'summary', subject: 'bill' }),
     )
-    expect(invoiceHtml).toContain('#1eb8ae')
+    expect(invoiceHtml).toContain('#38bdf8')
     expect(billHtml).toContain('#0e7490')
     expect(billHtml).toContain('Bill summary')
     expect(invoiceHtml).toContain('Invoice summary')

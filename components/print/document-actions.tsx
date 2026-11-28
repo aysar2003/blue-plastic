@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeftIcon,
+  CheckIcon,
+  ChevronDownIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
   Loader2Icon,
@@ -23,16 +25,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { buildPackPrintHtml, hasPrintablePaper } from '@/lib/pack-print-html'
 import { readStoredPaperMetaHidden, withPaperMetaHidden } from '@/lib/paper-meta-fields'
 import { paperChoiceCookie } from '@/lib/paper-choice'
-import {
-  isOdooPaperLayout,
-  PAPER_STYLE_OPTIONS,
-  type PaperStyle,
-} from '@/lib/document-template'
+import { PAPER_STYLE_OPTIONS, type PaperStyle } from '@/lib/document-template'
 import { readStoredPrintInk, withPrintInk } from '@/lib/print-ink'
 import { withDeskPrintLook } from '@/lib/print-look'
 import { cn } from '@/lib/utils'
@@ -89,7 +95,7 @@ export function DocumentActions({
    * instead of the compact server PDF. Email / WhatsApp still download pdfHref.
    */
   pdfMatchesPrint?: boolean
-  /** Sheet currently on this paper. Merchant or Trade. */
+  /** Sheet currently on this paper (Merchant, Trade, or an Odoo layout). */
   paperStyle?: PaperStyle
   /** Requires `invoice:send`. Hide Email when the role cannot send. */
   canEmail?: boolean
@@ -364,32 +370,7 @@ export function DocumentActions({
 
       {!emailOnly ? (
         <>
-          {isOdooPaperLayout(paperStyle) ? (
-            <span className="rounded-md border border-input px-2 py-1 text-xs font-medium text-muted-foreground">
-              Layout · {PAPER_STYLE_OPTIONS.find((option) => option.id === paperStyle)?.label ?? paperStyle}
-            </span>
-          ) : (
-            <div className="flex items-center rounded-md border border-input p-0.5">
-              {(
-                [
-                  ['merchant', 'Merchant'],
-                  ['trade', 'Trade'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => choosePaper(id)}
-                  className={cn(
-                    'rounded px-2 py-1 text-xs font-medium',
-                    paperStyle === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+          <PaperStyleMenu paperStyle={paperStyle} onChoose={choosePaper} />
           <PrintInkMenu printHref={printHref} />
           <PdfInkMenu pdfHref={pdfHref} filename={`${baseName}.pdf`} matchPrintPaper={pdfMatchesPrint} />
           {excelHref ? (
@@ -556,6 +537,56 @@ export function DocumentActions({
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+/** Dropdown — Merchant, Trade, and the seven Odoo layouts. */
+function PaperStyleMenu({
+  paperStyle,
+  onChoose,
+}: {
+  paperStyle: PaperStyle
+  onChoose: (style: PaperStyle) => void
+}) {
+  const current =
+    PAPER_STYLE_OPTIONS.find((option) => option.id === paperStyle)?.label ?? paperStyle
+  const som = PAPER_STYLE_OPTIONS.filter((option) => option.group === 'som')
+  const odoo = PAPER_STYLE_OPTIONS.filter((option) => option.group === 'odoo')
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        type="button"
+        title="Choose invoice paper layout"
+      >
+        {current}
+        <ChevronDownIcon className="opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-[14rem]">
+        <DropdownMenuLabel>SOM papers</DropdownMenuLabel>
+        {som.map((option) => (
+          <DropdownMenuItem key={option.id} onSelect={() => onChoose(option.id)}>
+            {paperStyle === option.id ? <CheckIcon /> : <span className="size-3.5" />}
+            <span className="flex flex-col gap-0.5">
+              <span>{option.label}</span>
+              <span className="text-[0.6875rem] font-normal text-muted-foreground">{option.blurb}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Odoo layouts</DropdownMenuLabel>
+        {odoo.map((option) => (
+          <DropdownMenuItem key={option.id} onSelect={() => onChoose(option.id)}>
+            {paperStyle === option.id ? <CheckIcon /> : <span className="size-3.5" />}
+            <span className="flex flex-col gap-0.5">
+              <span>{option.label}</span>
+              <span className="text-[0.6875rem] font-normal text-muted-foreground">{option.blurb}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

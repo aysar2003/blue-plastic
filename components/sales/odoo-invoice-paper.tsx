@@ -13,12 +13,15 @@ import { longDate, type SheetDocument } from '@/components/sales/invoice-sheet'
 import {
   isOdooPaperLayout,
   paperAccent,
+  SOFT_SKY_BAND,
+  SOFT_SKY_BAND_INK,
+  SOFT_SKY_WASH,
   type DocumentTemplate,
   type OdooPaperStyle,
 } from '@/lib/document-template'
 import { formatDate, toCalendarDate } from '@/lib/date'
 import { letterheadOf, type LetterheadSource } from '@/lib/letterhead'
-import { formatMoney } from '@/lib/money'
+import { Decimal, formatMoney, ZERO } from '@/lib/money'
 import { orgLogoUrl, resolveBrandMark } from '@/lib/org-brand'
 import {
   paperDateLabel,
@@ -80,6 +83,9 @@ export function OdooInvoicePaper({
   template,
   config,
   baseCurrency,
+  previousBalance,
+  currentBalance,
+  hideAccountBalance = false,
   words,
 }: {
   document: SheetDocument
@@ -94,6 +100,12 @@ export function OdooInvoicePaper({
   template: DocumentTemplate
   config: { type: string; singular: string }
   baseCurrency: string
+  /** Customer A/R before this invoice — shown apart from invoice settlement. */
+  previousBalance?: string | null
+  /** Customer standing A/R after this invoice — shown on the paper. */
+  currentBalance?: string | null
+  /** Quotations / packs: skip payment settlement. */
+  hideAccountBalance?: boolean
   words?: {
     party: string
     account: string
@@ -134,10 +146,28 @@ export function OdooInvoicePaper({
       ? 'PAID'
       : STATUS_LABELS[document.status] ?? document.status
     : STATUS_LABELS[document.status] ?? document.status
-  const infoWash = mixWhite(primary, 92)
+  /** Warm soft sky — quieter than solid accent for panels / header bands. */
+  const softSky = SOFT_SKY_WASH
+  const skyBand = SOFT_SKY_BAND
+  const infoWash = softSky
   const headInk = contrastInk(primary)
-  const tagline = template.footerTitle?.trim() || 'Your Trusted Partner'
-  const footerText = template.footerNote?.trim() || template.terms?.trim() || company.phone || ''
+  const skyBandInk = SOFT_SKY_BAND_INK
+  const bankLines = template.banks.filter((bank) => bank.name || bank.account)
+  const accountHeading = template.footerTitle.trim() || 'Account'
+  const accountNote = template.footerNote.trim()
+  const termsText = template.terms.trim()
+  const showAccounts = bankLines.length > 0 || Boolean(accountNote)
+  const showSettlement = paperShowsMoneyStatus(config.type) && !hideAccountBalance
+  const prior = previousBalance != null && previousBalance !== '' ? new Decimal(previousBalance) : ZERO
+  const discount = new Decimal(document.discountAmount || 0)
+  const payment = new Decimal(document.amountApplied || 0)
+  const invoiceDue = new Decimal(document.balance || 0)
+  const customerStanding =
+    currentBalance != null && currentBalance !== ''
+      ? new Decimal(currentBalance)
+      : prior.plus(document.total || 0).minus(payment)
+  const settled = showSettlement && invoiceDue.abs().lessThanOrEqualTo('0.004')
+  const showCustomerAccount = showSettlement
 
   const companyBlock = (
     <ul className="o_company_address_list">
@@ -171,6 +201,8 @@ export function OdooInvoicePaper({
           ['--o-primary' as string]: primary,
           ['--o-secondary' as string]: secondary,
           ['--o-info-wash' as string]: infoWash,
+          ['--o-sky-band' as string]: skyBand,
+          ['--o-sky-band-ink' as string]: skyBandInk,
           ['--o-head-ink' as string]: headInk,
           printColorAdjust: 'exact',
           WebkitPrintColorAdjust: 'exact',
@@ -228,12 +260,7 @@ export function OdooInvoicePaper({
             </div>
             {/* Company sits on the band; title hangs in the tab below — do not push this into the tab. */}
             <div className="o_folder_company_info">
-              <div className="o_header_left">
-                {logo}
-                <div className="o_company_tagline mt-2" style={{ color: primary }}>
-                  {tagline}
-                </div>
-              </div>
+              <div className="o_header_left">{logo}</div>
               <div className="o_header_right text-end">{companyBlock}</div>
             </div>
           </>
@@ -241,44 +268,17 @@ export function OdooInvoicePaper({
 
         {layout === 'light' ? (
           <>
-            <div className="o_header_row o_header_row_between">
-              {logo}
-              <div className="o_company_tagline" style={{ color: primary }}>
-                {tagline}
-              </div>
-            </div>
+            <div className="o_header_row o_header_row_between">{logo}</div>
             <div className="o_header_company">{companyBlock}</div>
           </>
         ) : null}
 
-        {layout === 'striped' ? (
-          <div className="o_header_row">
-            <div className="o_header_left">
-              {logo}
-              <div className="o_company_tagline mt-2" style={{ color: primary }}>
-                {tagline}
-              </div>
-            </div>
-            <div className="o_header_right">{companyBlock}</div>
-          </div>
-        ) : null}
-
-        {layout === 'boxed' || layout === 'bold' ? (
+        {layout === 'striped' || layout === 'boxed' || layout === 'bold' || layout === 'wave' || layout === 'bubble' ? (
           <div className="o_header_row">
             <div className="o_header_left">{logo}</div>
-            <div className="o_header_right text-end">{companyBlock}</div>
-          </div>
-        ) : null}
-
-        {layout === 'wave' || layout === 'bubble' ? (
-          <div className="o_header_row">
-            <div className="o_header_left">
-              {logo}
-              <div className="o_company_tagline mt-2" style={{ color: primary }}>
-                {tagline}
-              </div>
+            <div className={cn('o_header_right', layout === 'striped' ? null : 'text-end')}>
+              {companyBlock}
             </div>
-            <div className="o_header_right text-end">{companyBlock}</div>
           </div>
         ) : null}
       </header>
@@ -288,7 +288,7 @@ export function OdooInvoicePaper({
           className={cn('o_informations', layout === 'bubble' || layout === 'wave' ? 'o_informations_panel' : null)}
           style={
             layout === 'bubble' || layout === 'wave'
-              ? { borderColor: primary, background: infoWash }
+              ? { borderColor: skyBand, background: infoWash }
               : undefined
           }
         >
@@ -299,12 +299,15 @@ export function OdooInvoicePaper({
             {customer.phone ? <p className="o_info_muted">{customer.phone}</p> : null}
           </div>
           <div className="o_info_meta">
-            <p className="o_doc_title" style={{ color: primary }}>
-              {title}
-            </p>
+            {/* Folder already titles the tab — one Invoice per page, not two. */}
+            {layout !== 'folder' ? (
+              <p className="o_doc_title" style={{ color: primary }}>
+                {title}
+              </p>
+            ) : null}
             <p className="o_doc_number">{document.number}</p>
             <div className="o_doc_barcode">
-              <DocumentBarcode value={document.number} height={36} moduleWidth={1.1} />
+              <DocumentBarcode value={document.number} height={28} moduleWidth={1} />
             </div>
             <p className="o_doc_status">{status}</p>
             <dl className="o_doc_dates">
@@ -322,71 +325,123 @@ export function OdooInvoicePaper({
           </div>
         </div>
 
-        {layout !== 'folder' && layout !== 'bubble' ? (
-          <h2 className="o_layout_document_title" style={{ color: primary }}>
-            {title}
-          </h2>
-        ) : null}
-        {layout === 'bubble' ? (
-          <h2 className="o_layout_document_title text-end" style={{ color: primary }}>
-            {title}
-          </h2>
-        ) : null}
-
-        <table className="o_main_table">
-          <thead>
-            <tr>
-              <th>Description</th>
-              <th className="num">Quantity</th>
-              <th className="num">Unit Price</th>
-              <th className="num">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {document.lines.map((line) => (
-              <tr key={line.id}>
-                <td>{line.description || line.item?.name || line.item?.sku || ''}</td>
-                <td className="num">{trimQty(line.quantity)}</td>
-                <td className="num">{money(line.unitPrice)}</td>
-                <td className="num">{money(line.amount)}</td>
+        <div className="o_invoice_body">
+          <table className="o_main_table">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th className="num">Quantity</th>
+                <th className="num">Unit</th>
+                <th className="num">Unit Price</th>
+                <th className="num">Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div className="o_totals_wrap">
-          <div className="o_terms">
-            {template.terms ? <p>{template.terms}</p> : null}
-            {template.banks.length > 0 ? (
-              <ul>
-                {template.banks.map((bank) => (
-                  <li key={`${bank.name}-${bank.account}`}>
-                    {bank.name} · {bank.account}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-          <table className="o_total_table">
+            </thead>
             <tbody>
-              <tr>
-                <td>Untaxed Amount</td>
-                <td className="num">{money(document.subtotal)}</td>
-              </tr>
-              <tr>
-                <td>Taxes</td>
-                <td className="num">{money(document.taxTotal)}</td>
-              </tr>
-              <tr className="o_total">
-                <td>
-                  <strong>Total</strong>
-                </td>
-                <td className="num">
-                  <strong>{money(document.total)}</strong>
-                </td>
-              </tr>
+              {document.lines.map((line) => {
+                const unit = line.item?.unitOfMeasure?.trim() || 'EACH'
+                return (
+                  <tr key={line.id}>
+                    <td>{line.description || line.item?.name || line.item?.sku || ''}</td>
+                    <td className="num">{trimQty(line.quantity)}</td>
+                    <td className="num">{unit.toUpperCase()}</td>
+                    <td className="num">{money(line.unitPrice)}</td>
+                    <td className="num">{money(line.amount)}</td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
+
+          <div className="o_settlement o_settlement_attached">
+            <div className="o_settlement_payto">
+              {showAccounts ? (
+                <div className="o_account_block">
+                  <p className="o_account_heading" style={{ color: primary }}>
+                    {accountHeading}
+                  </p>
+                  {bankLines.length > 0 ? (
+                    <ul className="o_account_list">
+                      {bankLines.map((bank) => (
+                        <li key={`${bank.name}-${bank.account}`}>
+                          <span>{bank.name}</span>
+                          <span className="o_account_number">{bank.account}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {accountNote ? <p className="o_account_note">{accountNote}</p> : null}
+                </div>
+              ) : null}
+              {showCustomerAccount ? (
+                <div
+                  className="o_customer_account"
+                  style={
+                    {
+                      ['--o-settle-accent' as string]: primary,
+                      ['--o-settle-wash' as string]: infoWash,
+                    } as CSSProperties
+                  }
+                >
+                  <p className="o_customer_account_kicker">{label.account}</p>
+                  <dl className="o_customer_account_rows">
+                    <div className="o_customer_standing">
+                      <dt>Customer balance</dt>
+                      <dd className="num">{money(customerStanding)}</dd>
+                    </div>
+                  </dl>
+                  <p className="o_customer_account_hint">Standing balance on the customer account</p>
+                </div>
+              ) : null}
+              {termsText ? <p className="o_terms_text">{termsText}</p> : null}
+            </div>
+
+            {showSettlement ? (
+              <div
+                className={cn('o_settle_modern', settled ? 'o_settle_modern_paid' : null)}
+                style={
+                  {
+                    ['--o-settle-accent' as string]: primary,
+                    ['--o-settle-wash' as string]: infoWash,
+                  } as CSSProperties
+                }
+              >
+                <p className="o_settle_kicker">Invoice settlement</p>
+                <dl className="o_settle_rows">
+                  <div>
+                    <dt>Total</dt>
+                    <dd className="num">{money(document.total)}</dd>
+                  </div>
+                  <div>
+                    <dt>Discount</dt>
+                    <dd className="num">−{money(discount)}</dd>
+                  </div>
+                  <div>
+                    <dt>Payment</dt>
+                    <dd className="num">−{money(payment)}</dd>
+                  </div>
+                  <div>
+                    <dt>Balance</dt>
+                    <dd className="num">{money(invoiceDue)}</dd>
+                  </div>
+                </dl>
+              </div>
+            ) : (
+              <div className="o_settlement_figures">
+                <table className="o_total_table">
+                  <tbody>
+                    <tr className="o_total">
+                      <td>
+                        <strong>Total</strong>
+                      </td>
+                      <td className="num">
+                        <strong>{money(document.total)}</strong>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -410,14 +465,6 @@ export function OdooInvoicePaper({
           </svg>
         ) : null}
         <div className="o_footer_content">
-          <div className="o_footer_left">
-            {footerText}
-            {(layout === 'boxed' || layout === 'bold') && tagline ? (
-              <strong className="o_company_tagline" style={{ color: primary }}>
-                {tagline}
-              </strong>
-            ) : null}
-          </div>
           <div className="o_footer_right text-muted">
             {document.number}, Page 1 / 1
           </div>
