@@ -7,6 +7,7 @@ import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from "@/lib/product-brand"
 import { resolveSiteUrl } from "@/lib/site-url"
 import "./globals.css"
 import { Analytics } from "@vercel/analytics/next"
+import { SpeedInsights } from "@vercel/speed-insights/next"
 
 const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] })
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] })
@@ -73,6 +74,7 @@ export default function RootLayout({
         ) : null}
         <Providers>
           <Analytics />
+          <SpeedInsights />
           {children}
         </Providers>
       </body>
