@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { PrintButton } from '@/components/education/print-button'
 import { PageHeader } from '@/components/data/page-header'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,6 +35,7 @@ export default async function EducationReportCardPage({
         }`}
         actions={
           <div className="flex flex-wrap gap-2 print:hidden">
+            <PrintButton />
             <a
               href={`/api/education/report-cards/${enrollmentId}/pdf`}
               className={buttonVariants({ variant: 'outline', size: 'sm' })}

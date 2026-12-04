@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { WEEKDAYS } from '@/lib/erp/school-ops'
 import { requireOrgContext } from '@/server/auth/context'
+import { db } from '@/server/db'
 import * as ops from '@/server/services/school-ops.service'
 import * as sis from '@/server/services/school-sis.service'
 
@@ -21,8 +22,16 @@ export default async function EducationTimetablePage({
 }) {
   const ctx = await requireOrgContext('invoice:read')
   const params = await searchParams
-  const classes = await sis.listClasses(ctx)
-  const subjects = await ops.listSubjects(ctx)
+  const [classes, subjects, teachers] = await Promise.all([
+    sis.listClasses(ctx),
+    ops.listSubjects(ctx),
+    db.employee.findMany({
+      where: { orgId: ctx.orgId, active: true },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+      take: 300,
+    }),
+  ])
   const classId = typeof params.classId === 'string' ? params.classId : classes[0]?.id || ''
   const board = classId ? await ops.listTimetable(ctx, classId) : null
 
@@ -86,8 +95,23 @@ export default async function EducationTimetablePage({
                   </select>
                 </label>
                 <label className="text-sm">
-                  Teacher
+                  Teacher name
                   <Input name="teacherName" className="mt-1 w-40" />
+                </label>
+                <label className="text-sm">
+                  Teacher (employee)
+                  <select
+                    name="teacherEmployeeId"
+                    className="mt-1 block h-9 w-44 rounded-md border border-input bg-background px-2 text-sm"
+                    defaultValue=""
+                  >
+                    <option value="">—</option>
+                    {teachers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <button type="submit" className={buttonVariants({ size: 'sm' })}>
                   Link subject
@@ -146,6 +170,21 @@ export default async function EducationTimetablePage({
                 <label className="text-sm">
                   Room
                   <Input name="room" className="mt-1 w-28" />
+                </label>
+                <label className="text-sm">
+                  Teacher (employee)
+                  <select
+                    name="teacherEmployeeId"
+                    className="mt-1 block h-9 w-44 rounded-md border border-input bg-background px-2 text-sm"
+                    defaultValue=""
+                  >
+                    <option value="">—</option>
+                    {teachers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <button type="submit" className={buttonVariants({ size: 'sm' })}>
                   Save slot

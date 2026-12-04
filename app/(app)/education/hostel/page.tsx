@@ -3,6 +3,7 @@ import Link from 'next/link'
 
 import {
   allocateHostelAction,
+  checkoutHostelAction,
   saveHostelBlockAction,
   saveHostelRoomAction,
 } from '@/app/(app)/education/ops-actions'
@@ -12,15 +13,32 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { requireOrgContext } from '@/server/auth/context'
+import { db } from '@/server/db'
 import * as ops from '@/server/services/school-ops.service'
 
 export const metadata: Metadata = { title: 'Hostel' }
 
 export default async function EducationHostelPage() {
   const ctx = await requireOrgContext('invoice:read')
-  const [blocks, enrollments] = await Promise.all([
+  const [blocks, enrollments, campuses, items, allocations] = await Promise.all([
     ops.listHostel(ctx),
     ops.activeEnrollmentsOptions(ctx),
+    ops.listCampuses(ctx),
+    db.item.findMany({
+      where: { orgId: ctx.orgId, isActive: true, deletedAt: null },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+      take: 200,
+    }),
+    db.hostelAllocation.findMany({
+      where: { orgId: ctx.orgId, checkedOutAt: null },
+      include: {
+        enrollment: { include: { customer: { select: { displayName: true } } } },
+        room: { include: { block: { select: { name: true } } } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    }),
   ])
   const rooms = blocks.flatMap((block) =>
     block.rooms.map((room) => ({
@@ -52,6 +70,36 @@ export default async function EducationHostelPage() {
               <label className="text-sm">
                 Name
                 <Input name="name" required className="mt-1 w-48" placeholder="Boys A" />
+              </label>
+              <label className="text-sm">
+                Campus
+                <select
+                  name="campusId"
+                  className="mt-1 block h-9 w-36 rounded-md border border-input bg-background px-2 text-sm"
+                  defaultValue=""
+                >
+                  <option value="">—</option>
+                  {campuses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                Fee item
+                <select
+                  name="feeItemId"
+                  className="mt-1 block h-9 w-40 rounded-md border border-input bg-background px-2 text-sm"
+                  defaultValue=""
+                >
+                  <option value="">—</option>
+                  {items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
               </label>
               <button type="submit" className={buttonVariants({ size: 'sm' })}>
                 Save block
@@ -86,6 +134,18 @@ export default async function EducationHostelPage() {
               <label className="text-sm">
                 Capacity
                 <Input name="capacity" type="number" min={1} defaultValue={4} className="mt-1 w-24" />
+              </label>
+              <label className="text-sm">
+                Gender
+                <select
+                  name="gender"
+                  className="mt-1 block h-9 w-28 rounded-md border border-input bg-background px-2 text-sm"
+                  defaultValue=""
+                >
+                  <option value="">—</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                </select>
               </label>
               <button type="submit" className={buttonVariants({ size: 'sm' })}>
                 Save room
@@ -139,6 +199,28 @@ export default async function EducationHostelPage() {
           </form>
         </CardContent>
       </Card>
+
+      {allocations.length > 0 ? (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-base">Active allocations</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {allocations.map((row) => (
+              <form key={row.id} action={checkoutHostelAction} className="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="allocationId" value={row.id} />
+                <span>
+                  {row.enrollment.customer.displayName} · {row.room.block.name} / {row.room.name}
+                  {row.bedLabel ? ` · ${row.bedLabel}` : ''}
+                </span>
+                <button type="submit" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                  Check out
+                </button>
+              </form>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Table>
         <TableHeader>

@@ -87,14 +87,14 @@ export default async function EducationHubPage() {
               <Link href="/education/fees-outstanding" className="underline underline-offset-4">
                 Fees outstanding
               </Link>
-              <Link href="/education/import" className="underline underline-offset-4">
-                Import students
+              <Link href="/education/campuses" className="underline underline-offset-4">
+                Campuses
               </Link>
               <Link href="/education/admissions" className="underline underline-offset-4">
                 Admissions
               </Link>
-              <Link href="/education/campuses" className="underline underline-offset-4">
-                Campuses
+              <Link href="/education/import" className="underline underline-offset-4">
+                Import students
               </Link>
               <Link href="/customers" className="underline underline-offset-4">
                 Students (customers)

@@ -116,7 +116,11 @@ export default async function EducationAttendancePage({
               ))}
             </TableBody>
           </Table>
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="notifyAbsences" value="1" className="h-4 w-4" />
+              Notify parents of absences
+            </label>
             <button type="submit" className={buttonVariants({ size: 'sm' })}>
               Save attendance
             </button>
