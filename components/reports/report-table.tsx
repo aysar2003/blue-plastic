@@ -60,7 +60,7 @@ export function ReportTable({
       id: drill ? `${drill}#${index}` : `${index}`,
       emphasis: row.emphasis,
       excludeFromTotal: row.emphasis || skipTicket,
-      totalGroup: rowTotalGroup?.(row),
+      totalGroup: row.totalGroup ?? rowTotalGroup?.(row),
       className: row.emphasis ? 'bg-muted/40' : undefined,
       cells: Object.fromEntries(
         table.columns.map((column) => {

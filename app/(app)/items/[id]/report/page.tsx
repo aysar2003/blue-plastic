@@ -8,9 +8,9 @@ import { ReportTable } from '@/components/reports/report-table'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDate } from '@/lib/date'
 import { formatMoney } from '@/lib/money'
+import { positionOf } from '@/server/accounting/inventory'
 import { requireOrgContext } from '@/server/auth/context'
-import { db } from '@/server/db'
-import * as inventoryService from '@/server/services/inventory.service'
+import { db, type Tx } from '@/server/db'
 import {
   activitySide,
   itemActivity,
@@ -60,12 +60,11 @@ export default async function ItemQuickReportPage({
   if (!item) notFound()
 
   const tracked = item.type === 'INVENTORY'
-  const [rows, stock, filterOptions] = await Promise.all([
+  const [rows, position, filterOptions] = await Promise.all([
     itemActivity(ctx, id, settings.range, { kind, storeId }),
-    tracked ? inventoryService.stockOnHand(ctx) : Promise.resolve(null),
+    tracked ? positionOf(db as unknown as Tx, id) : Promise.resolve(null),
     loadFilterOptions(ctx.orgId, ['store']),
   ])
-  const position = stock?.items.find((row) => row.itemId === id)
   const currency = ctx.organization.baseCurrency
   const canAdjust = tracked && ctx.permissions.has('inventory:adjust')
   const canEdit = ctx.permissions.has('item:update')
@@ -93,6 +92,7 @@ export default async function ItemQuickReportPage({
       return {
         href: row.href,
         cellHrefs: Object.keys(cellHrefs).length > 0 ? cellHrefs : undefined,
+        totalGroup: activitySide(row.type),
         cells: {
           date: row.recordedAt ?? row.date,
           type: row.type,
@@ -191,7 +191,6 @@ export default async function ItemQuickReportPage({
           { id: 'purchases', label: 'Purchases' },
           { id: 'other', label: 'Other' },
         ]}
-        rowTotalGroup={(row) => activitySide(String(row.cells.type ?? ''))}
       />
     </>
   )

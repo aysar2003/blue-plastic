@@ -68,6 +68,8 @@ export type ReportRow = {
   cellHrefs?: Record<string, string>
   /** A subtotal or grouping row, rendered heavier. */
   emphasis?: boolean
+  /** Split-footer bucket id when the table uses `totalGroups` (set on the server). */
+  totalGroup?: string
 }
 
 export type ReportTable = {
