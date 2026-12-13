@@ -2709,6 +2709,12 @@ option {
   color: var(--foreground);
 }
 
+[data-report-root][data-template='standard'] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead,
+[data-report-root][data-template='compact'] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead {
+  background: unset;
+  color: unset;
+}
+
 [data-report-root][data-template='standard'] table > tbody > tr:nth-child(even),
 [data-report-root][data-template='compact'] table > tbody > tr:nth-child(even) {
   background-color: var(--stripe);
@@ -2787,28 +2793,61 @@ html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark) :is(.app-
   color: var(--foreground) !important;
 }
 
-html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-slot='dialog-content']) :is([class*='bg-white'], [class*='bg-sky-50'], [class*='bg-slate-50'], [class*='bg-gray-50']):not(.merchant-invoice):not(.invoice-sheet) {
+html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-slot='dialog-content']) :is([class*='bg-white'], [class*='bg-sky-50'], [class*='bg-slate-50'], [class*='bg-gray-50']):not(.merchant-invoice):not(.invoice-sheet):not(.odoo-report-paper):not([data-document-paper]) {
   background-color: var(--card) !important;
   color: var(--foreground) !important;
 }
 
 /*
- * Customer papers are always a white sheet with dark ink — night themes must
- * not lighten type on invoices, delivery notes, or statement invoice pages.
- * Without this, Print / Save as PDF shows pale text on white (unreadable).
+ * Customer / vendor papers are always a white sheet with dark ink.
+ * Reports wrap every page in [data-report-root], and zebra / report-body rules
+ * paint table rows with desk --foreground. On night themes that ink is pale,
+ * while invoice line rows keep inline white backgrounds → unreadable.
+ * Reset tokens on the paper so those remaps resolve to dark ink, and keep
+ * color-scheme light so the UA canvas matches the sheet.
+ *
+ * Appearance coverage (PDF = screen capture of these papers):
+ * - Day desks (som, odoo, ocean, lagoon, forest, amber, violet, rose, indigo,
+ *   sand): already dark --foreground; island still locks ink.
+ * - Night desks (som-dark, dark, ink, ai, odoo-dark, quick-dark): island +
+ *   tbody locks below.
+ * - VIP luxury: espresso ink override (not pale cream).
+ * - Report styles luxury / ai / ink: dark ledger paints are excluded from
+ *   .merchant-invoice / .invoice-sheet / .odoo-report-paper tables.
  */
-html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet) {
+:is(.merchant-invoice, .invoice-sheet, .odoo-report-paper, [data-document-paper]) {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #1f2933;
+  --card: #ffffff;
+  --card-foreground: #1f2933;
+  --muted-foreground: #5c6b7a;
+  --stripe: #f3f4f6;
+  --band: #e8eef3;
+  --report-body-fg: #1f2933;
+  --report-muted-fg: #5c6b7a;
+  background-color: #ffffff !important;
+  color: #1f2933 !important;
+}
+
+html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) {
   background-color: #ffffff !important;
   color: #1f2933 !important;
 }
 
 /* Luxury VIP customer paper — clean white sheet + espresso ink. */
-html.luxury :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet) {
+html.luxury :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper),
+html.luxury :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) {
+  --foreground: #2a2118;
+  --card-foreground: #2a2118;
+  --muted-foreground: #6b5a45;
+  --report-body-fg: #2a2118;
+  --report-muted-fg: #6b5a45;
   background-color: #ffffff !important;
   color: #2a2118 !important;
 }
 
-html.luxury :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet) :is(
+html.luxury :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(
   .text-\[\#5C6B7A\],
   .text-\[\#5c6b7a\],
   .text-\[\#3d4c5c\],
@@ -2817,21 +2856,23 @@ html.luxury :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.me
   color: #6b5a45 !important;
 }
 
-html.luxury :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet) :is(
+html.luxury :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(
   .text-\[\#1f1f23\],
   .text-\[\#1f2933\],
   .text-\[\#1B3A4B\],
-  .text-\[\#1b3a4b\]
+  .text-\[\#1b3a4b\],
+  .text-\[\#374151\],
+  .text-\[\#111827\]
 ) {
   color: #2a2118 !important;
 }
 
-html.luxury :is(.merchant-invoice, .invoice-sheet) :is(.bg-primary, [class*='bg-primary']) {
+html.luxury :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(.bg-primary, [class*='bg-primary']) {
   background-color: #c4a574 !important;
   color: #0a090c !important;
 }
 
-html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet) :is(
+html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(
   .text-\[\#5C6B7A\],
   .text-\[\#5c6b7a\],
   .text-\[\#3d4c5c\],
@@ -2840,13 +2881,51 @@ html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.app-surface, 
   color: #5c6b7a !important;
 }
 
-html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet) :is(
+html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.app-surface, .sales-surface, [data-portal-shell], body) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(
   .text-\[\#1f1f23\],
   .text-\[\#1f2933\],
   .text-\[\#1B3A4B\],
-  .text-\[\#1b3a4b\]
+  .text-\[\#1b3a4b\],
+  .text-\[\#374151\],
+  .text-\[\#111827\]
 ) {
   color: #1f2933 !important;
+}
+
+/*
+ * Report zebra paints every table under [data-report-root]. Document papers
+ * nest their own line tables there — leave row fills to the paper (inline /
+ * wash) and inherit the paper island ink instead of desk foreground.
+ * thead is left alone so Bubble sky-band / Bold rules keep their fills.
+ */
+[data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(odd),
+[data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(even) {
+  background-color: transparent;
+  color: inherit;
+}
+
+/*
+ * Sales invoice pages (no report-root): still lock line-item ink on night desks
+ * so Merchant / Trade / Bubble PDF captures stay dark-on-white.
+ */
+html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark)
+  :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper)
+  table
+  > tbody
+  :is(tr, td) {
+  color: #1f2933;
+}
+
+html.luxury :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody :is(tr, td) {
+  color: #2a2118;
+}
+
+html[data-report-style] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(table, [data-slot='table']) {
+  color: var(--report-body-fg, #1f2933);
+}
+
+html[data-report-style] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+  color: var(--report-body-fg, #1f2933);
 }
 
 /*
@@ -3022,6 +3101,42 @@ html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark) :is(
   [data-slot='combobox-panel']
 ) .text-muted-foreground {
   color: var(--muted-foreground) !important;
+}
+
+/*
+ * Portaled menus sit on dark popovers. Paper-style blurbs (Merchant / Trade /
+ * Bubble…) must stay light — never inherit desk/paper dark muted.
+ */
+html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+  :is([data-slot='dropdown-menu-content'], [data-slot='popover-content'], [data-slot='combobox-panel']) {
+  --muted-foreground: #cbd5e1;
+  color: var(--popover-foreground, #f8fafc);
+}
+
+html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+  :is([data-slot='dropdown-menu-content'], [data-slot='popover-content'], [data-slot='combobox-panel'])
+  .text-muted-foreground {
+  color: #cbd5e1 !important;
+}
+
+html.luxury :is([data-slot='dropdown-menu-content'], [data-slot='popover-content'], [data-slot='combobox-panel']) {
+  --muted-foreground: #c4b8a8;
+}
+
+html.luxury
+  :is([data-slot='dropdown-menu-content'], [data-slot='popover-content'], [data-slot='combobox-panel'])
+  .text-muted-foreground {
+  color: #c4b8a8 !important;
+}
+
+html.ai :is([data-slot='dropdown-menu-content'], [data-slot='popover-content'], [data-slot='combobox-panel']) {
+  --muted-foreground: #9eb6d4;
+}
+
+html.ai
+  :is([data-slot='dropdown-menu-content'], [data-slot='popover-content'], [data-slot='combobox-panel'])
+  .text-muted-foreground {
+  color: #9eb6d4 !important;
 }
 
 /*
@@ -4070,6 +4185,11 @@ html.ai .app-atmosphere > svg {
   vertical-align: top;
 }
 
+.odoo-report-paper .o_main_table tbody td {
+  /* Explicit ink — night desk / report remaps must not bleach line items. */
+  color: #212529;
+}
+
 .odoo-report-paper .o_main_table tbody tr:nth-child(odd) td {
   background: #f0f9ff;
   print-color-adjust: exact;
@@ -4551,8 +4671,18 @@ html.ai .app-atmosphere > svg {
   color: var(--report-head-fg);
 }
 
+/* Invoice / bill papers own their column heads (sky band, Bold rules, navy…). */
+[data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) thead th {
+  background: unset;
+  color: unset;
+}
+
 /* Sort links / grip / icons must follow the bar, not body --foreground. */
 [data-report-root] thead th :is(a, button, span, svg) {
+  color: inherit;
+}
+
+[data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) thead th :is(a, button, span, svg) {
   color: inherit;
 }
 
@@ -4579,6 +4709,12 @@ a.report-drill-link:hover {
     color: var(--primary-foreground) !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  /* Do not repaint Merchant / Trade / Bubble column heads with report chrome. */
+  [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) thead th {
+    background: unset !important;
+    color: unset !important;
   }
 
   [data-report-root] tbody tr {
@@ -4621,7 +4757,12 @@ a.report-drill-link:hover {
 
   /* Portal / dark UI: keep the merchant paper white with ink, bands coloured. */
   .merchant-invoice,
-  .invoice-sheet {
+  .invoice-sheet,
+  .odoo-report-paper {
+    --foreground: #1f2933;
+    --report-body-fg: #1f2933;
+    --muted-foreground: #5c6b7a;
+    --report-muted-fg: #5c6b7a;
     background: #ffffff !important;
     color: #1f2933 !important;
     box-shadow: none !important;
@@ -4632,17 +4773,19 @@ a.report-drill-link:hover {
    * Night themes remap bg-white / grey text with !important. Those selectors
    * outrank a plain .merchant-invoice print rule — lock paper ink again here.
    */
-  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet) {
+  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) {
     background-color: #ffffff !important;
     color: #1f2933 !important;
   }
 
-  html.luxury :is(.merchant-invoice, .invoice-sheet) {
+  html.luxury :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) {
+    --foreground: #2a2118;
+    --report-body-fg: #2a2118;
     background-color: #ffffff !important;
     color: #2a2118 !important;
   }
 
-  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet) :is(
+  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(
     .text-\[\#5C6B7A\],
     .text-\[\#5c6b7a\],
     .text-\[\#3d4c5c\],
@@ -4650,12 +4793,14 @@ a.report-drill-link:hover {
     .text-\[\#1f1f23\],
     .text-\[\#1f2933\],
     .text-\[\#1B3A4B\],
-    .text-\[\#1b3a4b\]
+    .text-\[\#1b3a4b\],
+    .text-\[\#374151\],
+    .text-\[\#111827\]
   ) {
     color: #1f2933 !important;
   }
 
-  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet) :is(
+  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(
     .text-\[\#5C6B7A\],
     .text-\[\#5c6b7a\],
     .text-\[\#3d4c5c\],
@@ -4664,12 +4809,18 @@ a.report-drill-link:hover {
     color: #5c6b7a !important;
   }
 
-  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet) .text-white {
+  html:is(.som-dark, .dark, .ink, .ai, .odoo-dark, .quick-dark) :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) .text-white {
     color: #ffffff !important;
   }
 
-  html.luxury :is(.merchant-invoice, .invoice-sheet) .text-white {
+  html.luxury :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) .text-white {
     color: #0a090c !important;
+  }
+
+  /* Report zebra / AI-ink styles must not recolor document line tables when printing. */
+  [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr,
+  [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+    color: inherit !important;
   }
 
   [data-invoice-page] {
@@ -4780,6 +4931,11 @@ a.report-drill-link:hover {
     display: flex !important;
   }
 
+  .report-sheet-header,
+  [data-report-sheet-header] {
+    display: block !important;
+  }
+
   /*
    * A table that scrolls on screen has to print whole: an `overflow` container
    * prints only what was visible, silently truncating the page. That includes
@@ -4834,8 +4990,8 @@ a.report-drill-link:hover {
   }
 
   body {
-    background: #fff;
-    color: #000;
+    background: #fff !important;
+    color: #1f2933 !important;
   }
 
   /* Customer portal: whole sheet prints on white paper with colours kept. */
@@ -5137,6 +5293,13 @@ html[data-report-style='luxury'] [data-report-root] :is(table, [data-slot='table
   background-color: #100e14;
 }
 
+/* Invoice / bill papers stay white — VIP ledger ink must not paint them dark. */
+html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(table, [data-slot='table']),
+html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(table, [data-slot='table']) {
+  color: #2a2118;
+  background-color: transparent;
+}
+
 html.luxury [data-report-root] table > thead th,
 html[data-report-style='luxury'] [data-report-root] table > thead th {
   background: #1a161f;
@@ -5144,10 +5307,23 @@ html[data-report-style='luxury'] [data-report-root] table > thead th {
   border-bottom-color: rgb(196 165 116 / 28%);
 }
 
+html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th,
+html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th {
+  background: unset;
+  color: unset;
+  border-bottom-color: unset;
+}
+
 html.luxury [data-report-root] table > tbody td,
 html[data-report-style='luxury'] [data-report-root] table > tbody td {
   color: #f3eee6;
   border-color: rgb(196 165 116 / 16%);
+}
+
+html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+  color: #2a2118 !important;
+  border-color: #d1d5db;
 }
 
 html.luxury [data-report-root] :is(table, [data-slot='table']) .text-success,
@@ -5677,6 +5853,16 @@ html[data-report-style] [data-report-root] table > thead th :is(a, button, span,
   color: inherit;
 }
 
+/* Merchant / Trade / Bubble… keep layout-owned column heads. */
+html[data-report-style] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th {
+  background: unset;
+  color: unset;
+  font-weight: unset;
+  letter-spacing: unset;
+  text-transform: unset;
+  border-bottom: unset;
+}
+
 html[data-report-style] [data-report-root][data-template='standard'] table > tbody > tr:nth-child(odd),
 html[data-report-style] [data-report-root][data-template='compact'] table > tbody > tr:nth-child(odd) {
   background-color: var(--report-row-odd);
@@ -5711,6 +5897,21 @@ html[data-report-style='ai'] [data-report-root] table > thead th,
 html[data-report-style='ai'] [data-report-root] table > tbody td {
   color: #e8eef8;
   border-color: rgb(96 165 250 / 22%);
+}
+
+html[data-report-style='ai'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(table, [data-slot='table']) {
+  color: #1f2933;
+  background-color: transparent;
+}
+
+html[data-report-style='ai'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th {
+  color: unset;
+  border-color: unset;
+}
+
+html[data-report-style='ai'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+  color: #1f2933 !important;
+  border-color: #d1d5db;
 }
 
 /* Xero: airy flat sheet — teal underline on totals, blue rule under head. */
@@ -5826,6 +6027,21 @@ html[data-report-style='ink'] [data-report-root] table > tbody td {
   border-color: #2a2a2a;
 }
 
+html[data-report-style='ink'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) :is(table, [data-slot='table']) {
+  color: #1f2933;
+  background-color: transparent;
+}
+
+html[data-report-style='ink'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th {
+  color: unset;
+  border-color: unset;
+}
+
+html[data-report-style='ink'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+  color: #1f2933 !important;
+  border-color: #d1d5db;
+}
+
 /* Live Odoo totals: flat grey band (#dee2e6), bold — no accent strip. */
 html[data-report-style='odoo'] [data-report-root] table > tbody > tr.pointer-events-none td,
 html[data-report-style='odoo'] [data-report-root] table > tbody > tr[class*='bg-muted'] td,
@@ -5867,6 +6083,24 @@ html:is(
   background: var(--report-head-bg) !important;
 }
 
+html:is(
+  [data-report-style='wave'],
+  [data-report-style='freshbooks'],
+  [data-report-style='zoho'],
+  [data-report-style='sap'],
+  [data-report-style='netsuite'],
+  [data-report-style='ai'],
+  [data-report-style='ink']
+)
+  [data-report-root]
+  :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper)
+  table
+  > thead
+  th {
+  color: unset !important;
+  background: unset !important;
+}
+
 html[data-report-style] [data-report-root][data-template='standard'] :is(th, td),
 html[data-report-style] [data-report-root][data-template='plain'] :is(th, td) {
   padding-top: var(--report-row-pad-y);
@@ -5900,6 +6134,38 @@ html[data-report-style='odoo'] [data-report-root] :is(table, [data-slot='table']
 
 html[data-report-style='odoo'] [data-report-root] :is(table, [data-slot='table']) a:not([class*='bg-']):not([data-slot='button']):hover {
   color: var(--primary);
+}
+
+/*
+ * Document papers nest line tables inside [data-report-root]. Style-specific
+ * rules (AI / Ink cream ink, zebra fills) must not recolor those sheets —
+ * they keep white row fills and dark body ink from the paper island.
+ */
+html[data-report-style] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(odd),
+html[data-report-style] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(even),
+html[data-report-style] [data-report-root][data-template='standard'] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(odd),
+html[data-report-style] [data-report-root][data-template='standard'] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(even),
+html[data-report-style] [data-report-root][data-template='compact'] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(odd),
+html[data-report-style] [data-report-root][data-template='compact'] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr:nth-child(even) {
+  background-color: transparent;
+  color: inherit;
+}
+
+/* Body cells only — leave thead alone so Bubble sky-band / Bold rules / Merchant
+ * header fills keep their own background + ink.
+ * VIP/night report styles (luxury cream, AI azure, Ink white) hard-code light
+ * td ink for dark ledgers — force paper dark ink with !important here. */
+html[data-report-style] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+html[data-report-style='ai'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+html[data-report-style='ink'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+  color: var(--report-body-fg, #1f2933) !important;
+}
+
+html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+  color: #2a2118 !important;
 }
 
 /* Report sheet masthead — company name + report title on every sheet / print. */
@@ -6826,6 +7092,14 @@ html[data-font-style='custom'] [data-report-root] {
     border-bottom-color: #e5e7eb !important;
   }
 
+  html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th,
+  html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th,
+  html[data-print-look='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > thead th {
+    background: unset !important;
+    color: unset !important;
+    border-bottom-color: unset !important;
+  }
+
   html.luxury [data-report-root] table > tbody td,
   html[data-report-style='luxury'] [data-report-root] table > tbody td,
   html[data-print-look='luxury'] [data-report-root] table > tbody td {
@@ -6833,11 +7107,25 @@ html[data-font-style='custom'] [data-report-root] {
     border-color: #e5e7eb !important;
   }
 
+  html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+  html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td,
+  html[data-print-look='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody td {
+    color: #2a2118 !important;
+    border-color: #d1d5db !important;
+  }
+
   html.luxury [data-report-root] table > tbody > tr,
   html[data-report-style='luxury'] [data-report-root] table > tbody > tr,
   html[data-print-look='luxury'] [data-report-root] table > tbody > tr {
     background-color: #ffffff !important;
     color: #1a1410 !important;
+  }
+
+  html.luxury [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr,
+  html[data-report-style='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr,
+  html[data-print-look='luxury'] [data-report-root] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) table > tbody > tr {
+    background-color: transparent !important;
+    color: inherit !important;
   }
 
   html.luxury [data-report-root][data-template='standard'] table > tbody > tr:nth-child(even),
@@ -6880,8 +7168,9 @@ html[data-font-style='custom'] [data-report-root] {
     color: #1a1410 !important;
   }
 
-  html.luxury :is(.merchant-invoice, .invoice-sheet),
-  html[data-print-look='luxury'] :is(.merchant-invoice, .invoice-sheet) {
+  html.luxury :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper),
+  html[data-print-look='luxury'] :is(.merchant-invoice, .invoice-sheet, .odoo-report-paper) {
+    --report-body-fg: #2a2118;
     background-color: #ffffff !important;
     color: #2a2118 !important;
   }
@@ -6889,16 +7178,20 @@ html[data-font-style='custom'] [data-report-root] {
   /* Invoice pages stay clean white — cream must not bleed onto the sheet or the page around it. */
   html.luxury:has(.merchant-invoice),
   html.luxury:has(.invoice-sheet),
+  html.luxury:has(.odoo-report-paper),
   html[data-print-look='luxury']:has(.merchant-invoice),
-  html[data-print-look='luxury']:has(.invoice-sheet) {
+  html[data-print-look='luxury']:has(.invoice-sheet),
+  html[data-print-look='luxury']:has(.odoo-report-paper) {
     background: #ffffff !important;
     background-color: #ffffff !important;
   }
 
   html.luxury:has(.merchant-invoice) :is(body, .app-surface, .sales-surface, [data-portal-shell]),
   html.luxury:has(.invoice-sheet) :is(body, .app-surface, .sales-surface, [data-portal-shell]),
+  html.luxury:has(.odoo-report-paper) :is(body, .app-surface, .sales-surface, [data-portal-shell]),
   html[data-print-look='luxury']:has(.merchant-invoice) :is(body, .app-surface, .sales-surface, [data-portal-shell]),
-  html[data-print-look='luxury']:has(.invoice-sheet) :is(body, .app-surface, .sales-surface, [data-portal-shell]) {
+  html[data-print-look='luxury']:has(.invoice-sheet) :is(body, .app-surface, .sales-surface, [data-portal-shell]),
+  html[data-print-look='luxury']:has(.odoo-report-paper) :is(body, .app-surface, .sales-surface, [data-portal-shell]) {
     background: #ffffff !important;
     background-color: #ffffff !important;
   }
@@ -6907,5 +7200,260 @@ html[data-font-style='custom'] [data-report-root] {
   html[data-print-look='luxury'] :is(.merchant-invoice, .invoice-sheet) :is(.bg-primary, [class*='bg-primary']) {
     background-color: #c4a574 !important;
     color: #0a090c !important;
+  }
+}
+
+/*
+ * SYSTEM PRINT / PDF PAPER INK (all themes).
+ * Night desks keep light --foreground / muted locks for the screen. Chrome Print
+ * and Save as PDF paint a white page (Background graphics often off), so those
+ * light tokens become white-on-white. Remap every theme to paper ink here so
+ * journals, lists, reports, invoices, and portal sheets stay readable forever.
+ * Comes last so it wins over theme-specific print packs.
+ */
+@media print {
+  html,
+  html:is(.som, .som-dark, .dark, .ink, .luxury, .ai, .odoo, .odoo-dark, .quick, .quick-dark) {
+    color-scheme: light !important;
+    --background: #ffffff !important;
+    --foreground: #1f2933 !important;
+    --card: #ffffff !important;
+    --card-foreground: #1f2933 !important;
+    --popover: #ffffff !important;
+    --popover-foreground: #1f2933 !important;
+    --muted: #f3f4f6 !important;
+    --muted-foreground: #4b5563 !important;
+    --secondary: #f3f4f6 !important;
+    --secondary-foreground: #1f2933 !important;
+    --accent: #eef2f7 !important;
+    --accent-foreground: #1f2933 !important;
+    --border: #d1d5db !important;
+    --input: #d1d5db !important;
+    --ring: #64748b !important;
+    --destructive: #b91c1c !important;
+    --destructive-foreground: #ffffff !important;
+    --success: #047857 !important;
+    --success-foreground: #ffffff !important;
+    --warning: #b45309 !important;
+    --warning-foreground: #ffffff !important;
+    --stripe: #f8fafc !important;
+    --band: #eef2f7 !important;
+    --sidebar: #ffffff !important;
+    --sidebar-foreground: #1f2933 !important;
+    --sidebar-accent: #eef2f7 !important;
+    --sidebar-accent-foreground: #1f2933 !important;
+    --sidebar-border: #d1d5db !important;
+    --report-body-fg: #1f2933 !important;
+    --report-muted-fg: #4b5563 !important;
+    --report-head-fg: #111827 !important;
+    --report-section-fg: #1f2933 !important;
+    --report-head-bg: #eef2f7 !important;
+    --report-section-bg: #eef2f7 !important;
+    --report-row-odd: #ffffff !important;
+    --report-row-even: #f8fafc !important;
+    --report-border: #d1d5db !important;
+    background: #ffffff !important;
+    color: #1f2933 !important;
+  }
+
+  html :is(body, .app-surface, .sales-surface, [data-portal-shell], [data-print-root], [data-report-root]),
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(body, .app-surface, .sales-surface, [data-portal-shell], [data-print-root], [data-report-root]) {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #1f2933 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Beat night !important locks on muted / slate / arbitrary paper greys. */
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(.app-surface, .sales-surface, [data-portal-shell], [data-print-root], [data-report-root])
+    :is(
+      .text-foreground,
+      a.text-foreground,
+      .text-card-foreground,
+      .text-popover-foreground,
+      .text-secondary-foreground,
+      .text-accent-foreground,
+      .text-sidebar-foreground,
+      .text-black,
+      .text-slate-500,
+      .text-slate-600,
+      .text-slate-700,
+      .text-slate-800,
+      .text-slate-900,
+      .text-slate-950,
+      .text-gray-500,
+      .text-gray-600,
+      .text-gray-700,
+      .text-gray-800,
+      .text-gray-900,
+      .text-zinc-500,
+      .text-zinc-600,
+      .text-zinc-700,
+      .text-zinc-800,
+      .text-zinc-900,
+      .text-neutral-500,
+      .text-neutral-600,
+      .text-neutral-700,
+      .text-neutral-800,
+      .text-neutral-900,
+      .text-\[\#141418\],
+      .text-\[\#26262d\],
+      .text-\[\#4a4a54\],
+      .text-\[\#3F2C38\],
+      .text-\[\#714B67\],
+      .text-\[\#714b67\],
+      .text-\[\#1f2933\],
+      .text-\[\#111827\],
+      .text-\[\#1B3A4B\],
+      .text-\[\#1b3a4b\]
+    ) {
+    color: #1f2933 !important;
+  }
+
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(.app-surface, .sales-surface, [data-portal-shell], [data-print-root], [data-report-root])
+    :is(
+      .text-muted-foreground,
+      .text-slate-400,
+      .text-gray-400,
+      .text-zinc-400,
+      .text-neutral-400,
+      .text-\[\#5C6B7A\],
+      .text-\[\#5c6b7a\],
+      .text-\[\#3d4c5c\],
+      .text-\[\#3D4C5C\]
+    ) {
+    color: #4b5563 !important;
+  }
+
+  /* Night pastel status chips → paper-readable ink (Background graphics may be off). */
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(.app-surface, .sales-surface, [data-print-root], [data-report-root])
+    :is(
+      .text-amber-600,
+      .text-amber-700,
+      .text-amber-800,
+      .text-amber-900,
+      .text-amber-950,
+      .text-orange-600,
+      .text-orange-700,
+      .text-orange-800,
+      .text-orange-900,
+      .text-orange-950
+    ) {
+    color: #b45309 !important;
+  }
+
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(.app-surface, .sales-surface, [data-print-root], [data-report-root])
+    :is(.text-rose-700, .text-rose-800, .text-rose-900, .text-red-700, .text-red-800, .text-red-900) {
+    color: #b91c1c !important;
+  }
+
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(.app-surface, .sales-surface, [data-print-root], [data-report-root])
+    :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) {
+    color: #047857 !important;
+  }
+
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(.app-surface, .sales-surface, [data-print-root], [data-report-root])
+    :is(.text-sky-700, .text-sky-800, .text-sky-900, .text-teal-700, .text-teal-800, .text-teal-900, .text-teal-950) {
+    color: #0369a1 !important;
+  }
+
+  html:is(.som-dark, .dark, .ink, .luxury, .ai, .odoo-dark, .quick-dark)
+    :is(.app-surface, .sales-surface, [data-print-root], [data-report-root])
+    :is(.text-stone-700, .text-stone-800, .text-stone-900) {
+    color: #44403c !important;
+  }
+
+  /* Tables, cards, letterhead — journals / lists / reports all print here. */
+  html :is([data-print-root], [data-report-root], .company-print-letterhead, .report-sheet-header)
+    :is(table, [data-slot='table'], [data-slot='card'], .bg-card, td, th, p, span, a, h1, h2, h3, li) {
+    color: inherit;
+  }
+
+  html :is([data-print-root], [data-report-root]) :is(table, [data-slot='table']) {
+    color: #1f2933 !important;
+    background: #ffffff !important;
+  }
+
+  html :is([data-print-root], [data-report-root]) table > tbody td,
+  html :is([data-print-root], [data-report-root]) table > thead th,
+  html :is([data-print-root], [data-report-root]) [data-slot='table-cell'],
+  html :is([data-print-root], [data-report-root]) [data-slot='table-head'] {
+    color: #1f2933 !important;
+  }
+
+  html :is([data-print-root], [data-report-root]) .text-muted-foreground,
+  html :is([data-print-root], [data-report-root]) table .text-muted-foreground {
+    color: #4b5563 !important;
+  }
+
+  .company-print-letterhead,
+  .report-sheet-header,
+  [data-report-sheet-header] {
+    background: #ffffff !important;
+    color: #1f2933 !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+  }
+
+  .report-sheet-header__company,
+  .report-sheet-header__title,
+  .company-print-letterhead :is(h1, h2, p, span) {
+    color: #111827 !important;
+  }
+
+  .report-sheet-header__subtitle,
+  .report-sheet-header__contact {
+    color: #4b5563 !important;
+  }
+
+  /* Dark report styles (AI / Ink / Luxury) ship light sheet tokens — force paper. */
+  html[data-report-style='ai'] [data-report-root],
+  html[data-report-style='ink'] [data-report-root],
+  html[data-report-style='luxury'] [data-report-root] {
+    --report-head-bg: #eef2f7 !important;
+    --report-head-fg: #111827 !important;
+    --report-section-bg: #eef2f7 !important;
+    --report-section-fg: #1f2933 !important;
+    --report-body-fg: #1f2933 !important;
+    --report-muted-fg: #4b5563 !important;
+    --report-row-odd: #ffffff !important;
+    --report-row-even: #f8fafc !important;
+    --report-border: #d1d5db !important;
+    color: #1f2933 !important;
+    background: #ffffff !important;
+  }
+
+  /* VIP / night form locks must not leave cream ink on the white print sheet. */
+  html.luxury :is(.app-surface, .sales-surface) :is(
+    [data-slot='label'],
+    [data-slot='input'],
+    [data-slot='native-select'],
+    [data-slot='combobox']
+  ),
+  html.ai :is(.app-surface, .sales-surface) :is(
+    [data-slot='label'],
+    [data-slot='input'],
+    [data-slot='native-select'],
+    [data-slot='combobox']
+  ) {
+    color: #1f2933 !important;
+    background-color: #ffffff !important;
+    border-color: #d1d5db !important;
+    caret-color: #1f2933;
+  }
+
+  /* Thermal / label sheets own their ink — leave black-on-white alone. */
+  .thermal-receipt,
+  .label-sheet {
+    color: #000000 !important;
+    background: #ffffff !important;
   }
 }

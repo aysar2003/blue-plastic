@@ -12,8 +12,26 @@ html, body {
   min-height: 0 !important;
   height: auto !important;
   display: block !important;
+  color-scheme: light !important;
+  --background: #ffffff !important;
+  --foreground: #1f2933 !important;
+  --card: #ffffff !important;
+  --card-foreground: #1f2933 !important;
+  --muted: #f3f4f6 !important;
+  --muted-foreground: #4b5563 !important;
+  --border: #d1d5db !important;
+  --report-body-fg: #1f2933 !important;
+  --report-muted-fg: #4b5563 !important;
+  --report-head-fg: #111827 !important;
   background: #fff !important;
   color: #1f2933 !important;
+}
+body, [data-print-root], [data-report-root], .company-print-letterhead, .report-sheet-header,
+table, [data-slot="table"], td, th, p, span, a, h1, h2, h3 {
+  color: #1f2933 !important;
+}
+.text-muted-foreground, .text-slate-400, .text-gray-400 {
+  color: #4b5563 !important;
 }
 html[data-print-ink="mono"],
 html[data-print-ink="mono"] body {
@@ -103,33 +121,84 @@ async function collectStyles(): Promise<string> {
   return sheets.join('\n')
 }
 
-function bodyFromPapers(): string {
+/**
+ * html-pdf prints offline, so /api/organization/logo would never load.
+ * Bake same-origin images into data URLs while the live page still has cookies.
+ */
+async function inlineImages(root: HTMLElement): Promise<void> {
+  const images = Array.from(root.querySelectorAll('img'))
+  await Promise.all(
+    images.map(async (img) => {
+      const src = img.getAttribute('src')
+      if (!src || src.startsWith('data:') || src.startsWith('blob:')) return
+      try {
+        const absolute = new URL(src, location.origin)
+        if (absolute.origin !== location.origin) return
+        const response = await fetch(absolute.href, { credentials: 'same-origin' })
+        if (!response.ok) return
+        const blob = await response.blob()
+        if (!blob.type.startsWith('image/') || blob.size > 2_000_000) return
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result ?? ''))
+          reader.onerror = () => reject(reader.error)
+          reader.readAsDataURL(blob)
+        })
+        if (dataUrl.startsWith('data:image/')) img.setAttribute('src', dataUrl)
+      } catch {
+        /* keep original src; PDF may show the mark fallback instead */
+      }
+    }),
+  )
+}
+
+/** Shell letterhead sits outside the paper; pull it in when the paper has none. */
+async function shellLetterheadHtml(): Promise<string> {
+  const wrap = document.querySelector<HTMLElement>('.company-print-letterhead')
+  if (!wrap) return ''
+  const clone = wrap.cloneNode(true) as HTMLElement
+  clone.classList.remove('hidden')
+  clone.style.display = 'block'
+  stripChrome(clone)
+  await inlineImages(clone)
+  return clone.innerHTML.trim()
+}
+
+function paperHasLetterhead(root: HTMLElement) {
+  return Boolean(
+    root.querySelector('[data-report-sheet-header], .report-sheet-header, .merchant-invoice, .invoice-sheet'),
+  )
+}
+
+async function bodyFromPapers(): Promise<string> {
   const packSections = document.querySelectorAll('section[data-print-paper], section[data-invoice-page]')
   if (packSections.length > 0) {
-    return Array.from(packSections)
-      .map((section) => {
-        const clone = section.cloneNode(true) as HTMLElement
-        stripChrome(clone)
-        return clone.outerHTML
-      })
-      .join('\n')
+    const parts: string[] = []
+    for (const section of Array.from(packSections)) {
+      const clone = section.cloneNode(true) as HTMLElement
+      stripChrome(clone)
+      await inlineImages(clone)
+      parts.push(clone.outerHTML)
+    }
+    return parts.join('\n')
   }
 
   const articles = document.querySelectorAll<HTMLElement>(
     'article.merchant-invoice, article.invoice-sheet',
   )
   if (articles.length > 0) {
-    return Array.from(articles)
-      .map((article, i) => {
-        const clone = article.cloneNode(true) as HTMLElement
-        stripChrome(clone)
-        const last = i === articles.length - 1
-        const style = last
-          ? 'break-after:auto;page-break-after:auto;'
-          : 'break-after:page;page-break-after:always;'
-        return `<section data-print-paper style="${style}">${clone.outerHTML}</section>`
-      })
-      .join('\n')
+    const parts: string[] = []
+    for (const [i, article] of Array.from(articles).entries()) {
+      const clone = article.cloneNode(true) as HTMLElement
+      stripChrome(clone)
+      await inlineImages(clone)
+      const last = i === articles.length - 1
+      const style = last
+        ? 'break-after:auto;page-break-after:auto;'
+        : 'break-after:page;page-break-after:always;'
+      parts.push(`<section data-print-paper style="${style}">${clone.outerHTML}</section>`)
+    }
+    return parts.join('\n')
   }
 
   const report =
@@ -138,7 +207,11 @@ function bodyFromPapers(): string {
   if (report) {
     const clone = report.cloneNode(true) as HTMLElement
     stripChrome(clone)
-    return clone.outerHTML
+    await inlineImages(clone)
+    // Journals / adjustments only mark data-print-root — company logo + name
+    // live on the shell letterhead outside that root, so PDF must pull them in.
+    const head = paperHasLetterhead(clone) ? '' : await shellLetterheadHtml()
+    return head ? `${head}\n${clone.outerHTML}` : clone.outerHTML
   }
 
   return ''
@@ -146,7 +219,7 @@ function bodyFromPapers(): string {
 
 /** Full HTML document matching the on-screen print paper(s). */
 export async function buildPackPrintHtml(ink: 'color' | 'mono' = 'color'): Promise<string> {
-  const bodyHtml = bodyFromPapers()
+  const bodyHtml = await bodyFromPapers()
   if (!bodyHtml.trim()) {
     throw new Error('No printable paper found on this page.')
   }
