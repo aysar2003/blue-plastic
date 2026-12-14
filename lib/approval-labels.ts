@@ -14,6 +14,7 @@ export const APPROVAL_ENTITY_TYPES: ApprovalEntityType[] = [
   'VENDOR',
   'PAYROLL',
   'ACCOUNTING_PERIOD',
+  'BUDGET',
 ]
 
 /** Plain labels for the Approvals inbox and policy form. */
@@ -31,6 +32,7 @@ export function entityTypeLabel(type: ApprovalEntityType): string {
     VENDOR: 'Vendor (opening)',
     PAYROLL: 'Payroll',
     ACCOUNTING_PERIOD: 'Period close',
+    BUDGET: 'Budget',
   }
   return labels[type]
 }
@@ -70,6 +72,7 @@ export const APPROVAL_DOCUMENT_KINDS: Record<
   VENDOR: [],
   PAYROLL: [],
   ACCOUNTING_PERIOD: [],
+  BUDGET: [],
 }
 
 export function documentKindLabel(

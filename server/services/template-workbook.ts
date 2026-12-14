@@ -4,8 +4,13 @@ import type { Workbook as ExcelWorkbook } from 'exceljs'
 
 import {
   COUNTRY_CHOICES,
+  EMPLOYMENT_TYPE_CHOICES,
   ITEM_TYPE_CHOICES,
   ITEM_UNIT_CHOICES,
+  PAYMENT_METHOD_CHOICES,
+  PURCHASE_DOC_TYPE_CHOICES,
+  SALES_DOC_TYPE_CHOICES,
+  WAGE_TYPE_CHOICES,
   type TemplateColumn,
   type TemplateList,
 } from '@/lib/import-template'
@@ -48,6 +53,11 @@ export async function buildImportTemplate(input: {
     expense: [],
     inventory: [],
     store: [],
+    employmentType: EMPLOYMENT_TYPE_CHOICES,
+    wageType: WAGE_TYPE_CHOICES,
+    paymentMethod: PAYMENT_METHOD_CHOICES,
+    salesDocType: SALES_DOC_TYPE_CHOICES,
+    purchaseDocType: PURCHASE_DOC_TYPE_CHOICES,
     ...input.lists,
   }
 
@@ -75,6 +85,11 @@ const LIST_COLUMN: Record<TemplateList, number> = {
   expense: 7,
   inventory: 8,
   store: 9,
+  employmentType: 10,
+  wageType: 11,
+  paymentMethod: 12,
+  salesDocType: 13,
+  purchaseDocType: 14,
 }
 
 function writeLists(sheet: ExcelWorkbook['worksheets'][number], lists: Record<TemplateList, string[]>) {
