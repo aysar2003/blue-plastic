@@ -31,8 +31,12 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
       <PaymentForm
         customers={options.customers}
         depositAccounts={options.depositAccounts}
+        discountAccounts={options.discountAccounts}
         today={today(ctx.organization.timeZone)}
         currency={ctx.organization.baseCurrency}
+        organizationName={ctx.organization.name}
+        customerEmail={payment.customer.email}
+        canDelete={ctx.features.allowDocumentDelete && ctx.permissions.has('payment:void')}
         loadOpenInvoices={openInvoicesForCustomer}
         documentNumber={payment.number}
         payment={{
@@ -46,7 +50,9 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
           memo: payment.memo,
           applications: payment.applications.map((application) => ({
             invoiceId: application.invoice.id,
-            amount: application.amount,
+            amount: application.cashAmount,
+            discountAmount: application.discountAmount,
+            discountAccountId: application.discountAccountId,
           })),
           invoices: invoices.map((invoice) => ({
             id: invoice.id,

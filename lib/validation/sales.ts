@@ -145,6 +145,17 @@ export const salesDocumentSchema = z.object({
     .transform((v) => (v === '' ? null : v))
     .nullable()
     .optional(),
+  /**
+   * Client UUID from the Dexie offline queue. When set, create is idempotent
+   * per organisation (retries / reconnect sync do not double-post).
+   */
+  clientDocumentId: z
+    .string()
+    .trim()
+    .min(8, 'Offline document id is too short')
+    .max(64, 'Offline document id is too long')
+    .optional()
+    .nullable(),
   lines: z.array(salesLineSchema).min(1, 'Add at least one line').max(200),
 }).superRefine((document, ctx) => {
   if (document.discountKind === 'percent' && document.discountValue && Number(document.discountValue) > 100) {
@@ -196,48 +207,98 @@ export const convertSalesOrderSchema = convertSalesDocumentSchema
 
 /* --- Payments ------------------------------------------------------------- */
 
-export const paymentSchema = z.object({
-  number: chosenNumber,
-  customerId: cuid,
-  date: calendarDate,
-  amount: moneyString.refine((v) => Number(v) > 0, 'Enter an amount greater than zero'),
-  method: z.enum(['CASH', 'BANK_TRANSFER', 'CHEQUE', 'CARD', 'MOBILE_MONEY', 'OTHER']),
-  depositAccountId: cuid,
-  reference: optionalText(60),
-  memo: optionalText(500),
-  /** Payment currency. Blank = organisation base. */
-  currencyCode: z
-    .union([
-      z
-        .string()
-        .trim()
-        .toUpperCase()
-        .length(3, 'Use a 3-letter ISO currency code'),
-      z.literal(''),
-    ])
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional(),
-  /** Base units per 1 unit of payment currency. Blank = 1. */
-  exchangeRate: z
-    .union([
-      z
-        .string()
-        .trim()
-        .regex(/^\d{1,12}(\.\d{1,9})?$/, 'Enter an exchange rate'),
-      z.literal(''),
-    ])
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .optional(),
-  /** Set after the same-day payment warning has been accepted. */
-  acknowledgeDuplicate: z.coerce.boolean().optional(),
-  /** Which invoices this settles, and by how much. */
-  applications: z
-    .array(z.object({ invoiceId: cuid, amount: moneyString }))
-    .max(200)
-    .default([]),
-})
+const paymentApplicationSchema = z
+  .object({
+    invoiceId: cuid,
+    /** Cash applied from the payment amount (not including discount). */
+    amount: moneyString,
+    /** QuickBooks-style write-off against a discount / expense account. */
+    discountAmount: moneyString.optional(),
+    discountAccountId: optionalId,
+  })
+  .superRefine((row, ctx) => {
+    const cash = Number(row.amount)
+    const discount = Number(row.discountAmount ?? '0')
+    if (cash < 0) {
+      ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Apply cannot be negative' })
+    }
+    if (discount < 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['discountAmount'],
+        message: 'Discount cannot be negative',
+      })
+    }
+    if (discount > 0 && !row.discountAccountId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['discountAccountId'],
+        message: 'Choose a discount account',
+      })
+    }
+    if (!(discount > 0) && row.discountAccountId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['discountAccountId'],
+        message: 'Clear the discount account when the discount is zero',
+      })
+    }
+  })
+
+export const paymentSchema = z
+  .object({
+    number: chosenNumber,
+    customerId: cuid,
+    date: calendarDate,
+    /** Cash received. May be 0 when the receipt only applies discounts. */
+    amount: moneyString.refine((v) => Number(v) >= 0, 'Enter an amount of zero or more'),
+    method: z.enum(['CASH', 'BANK_TRANSFER', 'CHEQUE', 'CARD', 'MOBILE_MONEY', 'OTHER']),
+    depositAccountId: cuid,
+    reference: optionalText(60),
+    memo: optionalText(500),
+    /** Payment currency. Blank = organisation base. */
+    currencyCode: z
+      .union([
+        z
+          .string()
+          .trim()
+          .toUpperCase()
+          .length(3, 'Use a 3-letter ISO currency code'),
+        z.literal(''),
+      ])
+      .transform((v) => (v === '' ? null : v))
+      .nullable()
+      .optional(),
+    /** Base units per 1 unit of payment currency. Blank = 1. */
+    exchangeRate: z
+      .union([
+        z
+          .string()
+          .trim()
+          .regex(/^\d{1,12}(\.\d{1,9})?$/, 'Enter an exchange rate'),
+        z.literal(''),
+      ])
+      .transform((v) => (v === '' ? null : v))
+      .nullable()
+      .optional(),
+    /** Set after the same-day payment warning has been accepted. */
+    acknowledgeDuplicate: z.coerce.boolean().optional(),
+    /** Which invoices this settles: cash apply and optional discount per invoice. */
+    applications: z.array(paymentApplicationSchema).max(200).default([]),
+  })
+  .superRefine((input, ctx) => {
+    const cash = Number(input.amount)
+    const hasDiscount = input.applications.some((row) => Number(row.discountAmount ?? '0') > 0)
+    // Cash > 0 with empty applications is fine — the service auto-allocates.
+    // Cash 0 needs at least one discount; otherwise there is nothing to record.
+    if (cash === 0 && !hasDiscount) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['amount'],
+        message: 'Enter cash received, or apply a discount on an invoice',
+      })
+    }
+  })
 
 export type PaymentInput = z.infer<typeof paymentSchema>
 

@@ -157,6 +157,8 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
                 <TableHead>Invoice</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead className="numeric">Invoice total</TableHead>
+                <TableHead className="numeric">Cash</TableHead>
+                <TableHead className="numeric">Discount</TableHead>
                 <TableHead className="numeric">Applied</TableHead>
                 <TableHead className="w-12 print:hidden" />
               </TableRow>
@@ -171,12 +173,25 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
                     >
                       {application.invoice.number}
                     </Link>
+                    {application.discountAccount ? (
+                      <div className="mt-0.5 text-xs font-normal text-muted-foreground">
+                        Discount → {application.discountAccount.code} {application.discountAccount.name}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="tabular text-muted-foreground">
                     {formatDate(toCalendarDate(application.invoice.date))}
                   </TableCell>
                   <TableCell className="numeric tabular">
                     {formatMoney(application.invoice.total, currency)}
+                  </TableCell>
+                  <TableCell className="numeric tabular">
+                    {formatMoney(application.cashAmount, currency)}
+                  </TableCell>
+                  <TableCell className="numeric tabular">
+                    {Number(application.discountAmount) === 0
+                      ? '—'
+                      : formatMoney(application.discountAmount, currency)}
                   </TableCell>
                   <TableCell className="numeric tabular font-medium">
                     {formatMoney(application.amount, currency)}
@@ -212,6 +227,10 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
             <div className="flex justify-between gap-8">
               <dt className="text-muted-foreground">Received</dt>
               <dd className="tabular">{formatMoney(payment.amount, currency)}</dd>
+            </div>
+            <div className="flex justify-between gap-8">
+              <dt className="text-muted-foreground">Discount and Credits</dt>
+              <dd className="tabular">{formatMoney(payment.discounts, currency)}</dd>
             </div>
             <div className="flex justify-between gap-8">
               <dt className="text-muted-foreground">Applied</dt>

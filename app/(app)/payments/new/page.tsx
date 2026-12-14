@@ -70,8 +70,11 @@ export default async function NewPaymentPage({
       <PaymentForm
         customers={options.customers}
         depositAccounts={options.depositAccounts}
+        discountAccounts={options.discountAccounts}
         today={calendarToday}
         currency={ctx.organization.baseCurrency}
+        organizationName={ctx.organization.name}
+        customerEmail={copySource?.customer.email}
         loadOpenInvoices={openInvoicesForCustomer}
         initialCustomerId={copySeed ? undefined : initialCustomerId}
         documentNumber={documentNumber}

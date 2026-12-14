@@ -1,9 +1,9 @@
 import 'server-only'
 import type { Prisma } from '@prisma/client'
 
-import { toCalendarDate, toDate, type CalendarDate } from '@/lib/date'
+import { isCalendarDate, toCalendarDate, toDate, type CalendarDate } from '@/lib/date'
 import { isCollectionOverdue, overdueClock, partyFromContact } from '@/lib/invoice-overdue'
-import { Decimal, toMoneyString, ZERO } from '@/lib/money'
+import { Decimal, parseMoneyInput, toMoneyString, ZERO } from '@/lib/money'
 import { allocatePaymentToInvoices, sortInvoicesForAllocation } from '@/lib/payment-allocate'
 import { type ListQuery, paged, paginate } from '@/lib/validation/common'
 import type { PaymentInput } from '@/lib/validation/sales'
@@ -77,7 +77,10 @@ export async function list(
   const [rows, total] = await Promise.all([
     db.customerPayment.findMany({
       where,
-      select: { ...PAYMENT_SELECT, applications: { select: { amount: true } } },
+      select: {
+        ...PAYMENT_SELECT,
+        applications: { select: { amount: true, discountAmount: true } },
+      },
       orderBy:
         (options.sort ? PAYMENT_ORDER[options.sort]?.(options.dir ?? 'asc') : undefined) ??
         [{ date: 'desc' }, { number: 'desc' }],
@@ -89,17 +92,111 @@ export async function list(
   return paged(
     rows.map((row) => {
       const applied = row.applications.reduce((sum, a) => sum.plus(a.amount.toString()), ZERO)
+      const discounts = row.applications.reduce(
+        (sum, a) => sum.plus(a.discountAmount.toString()),
+        ZERO,
+      )
       const amount = new Decimal(row.amount.toString())
+      const cashApplied = applied.minus(discounts)
       return {
         ...row,
         amount: amount.toString(),
         applied: toMoneyString(applied, 2),
-        unapplied: toMoneyString(amount.minus(applied), 2),
+        unapplied: toMoneyString(amount.minus(cashApplied), 2),
       }
     }),
     total,
     query,
   )
+}
+
+export type PaymentFindAmountOp = 'eq' | 'gt' | 'lt' | 'gte' | 'lte'
+
+function parsePaymentAmountFilter(
+  amountRaw?: string,
+  amountOp?: PaymentFindAmountOp,
+): { money: Decimal; op: PaymentFindAmountOp } | null {
+  const text = amountRaw?.trim() ?? ''
+  if (!text) return null
+  const matched = text.match(/^(>=|<=|>|<|=)\s*(.+)$/)
+  const opFromText =
+    matched?.[1] === '>='
+      ? 'gte'
+      : matched?.[1] === '<='
+        ? 'lte'
+        : matched?.[1] === '>'
+          ? 'gt'
+          : matched?.[1] === '<'
+            ? 'lt'
+            : matched?.[1] === '='
+              ? 'eq'
+              : null
+  const valueText = matched?.[2]?.trim() ?? text
+  const money = parseMoneyInput(valueText)
+  if (!money) return null
+  return {
+    money: money.toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
+    op: opFromText ?? amountOp ?? 'eq',
+  }
+}
+
+function paymentAmountFilter(money: Decimal, op: PaymentFindAmountOp): Prisma.DecimalFilter {
+  switch (op) {
+    case 'gt':
+      return { gt: money }
+    case 'lt':
+      return { lt: money }
+    case 'gte':
+      return { gte: money }
+    case 'lte':
+      return { lte: money }
+    case 'eq':
+    default:
+      return { gte: money, lt: money.plus('0.005') }
+  }
+}
+
+/** QuickBooks-style Find on Receive Payment: number, date, and/or amount. */
+export async function find(
+  ctx: OrgContext,
+  input: {
+    number?: string
+    date?: string
+    amount?: string
+    amountOp?: PaymentFindAmountOp
+  },
+) {
+  const number = input.number?.trim()
+  const date = input.date?.trim()
+  const amountFilter = parsePaymentAmountFilter(input.amount, input.amountOp)
+  const where: Prisma.CustomerPaymentWhereInput = {
+    orgId: ctx.orgId,
+    deletedAt: null,
+    ...(number ? { number: { contains: number, mode: 'insensitive' } } : {}),
+    ...(date && isCalendarDate(date) ? { date: toDate(date) } : {}),
+    ...(amountFilter ? { amount: paymentAmountFilter(amountFilter.money, amountFilter.op) } : {}),
+  }
+
+  const rows = await db.customerPayment.findMany({
+    where,
+    select: {
+      id: true,
+      number: true,
+      date: true,
+      amount: true,
+      customer: { select: { displayName: true } },
+    },
+    orderBy: [{ date: 'desc' }, { number: 'desc' }],
+    take: 20,
+  })
+
+  return rows.map((row) => ({
+    id: row.id,
+    number: row.number,
+    date: toCalendarDate(row.date),
+    amount: row.amount.toString(),
+    customerName: row.customer.displayName,
+  }))
 }
 
 export async function get(ctx: OrgContext, id: string) {
@@ -111,6 +208,9 @@ export async function get(ctx: OrgContext, id: string) {
         select: {
           id: true,
           amount: true,
+          discountAmount: true,
+          discountAccountId: true,
+          discountAccount: { select: { id: true, code: true, name: true } },
           invoice: { select: { id: true, number: true, date: true, total: true, dueDate: true } },
         },
       },
@@ -120,16 +220,24 @@ export async function get(ctx: OrgContext, id: string) {
   if (!payment) throw notFound('Payment')
 
   const applied = payment.applications.reduce((sum, a) => sum.plus(a.amount.toString()), ZERO)
+  const discounts = payment.applications.reduce(
+    (sum, a) => sum.plus(a.discountAmount.toString()),
+    ZERO,
+  )
   const amount = new Decimal(payment.amount.toString())
+  const cashApplied = applied.minus(discounts)
 
   return {
     ...payment,
     amount: amount.toString(),
     applied: toMoneyString(applied, 2),
-    unapplied: toMoneyString(amount.minus(applied), 2),
+    discounts: toMoneyString(discounts, 2),
+    unapplied: toMoneyString(amount.minus(cashApplied), 2),
     applications: payment.applications.map((a) => ({
       ...a,
       amount: a.amount.toString(),
+      discountAmount: a.discountAmount.toString(),
+      cashAmount: toMoneyString(new Decimal(a.amount.toString()).minus(a.discountAmount.toString()), 2),
       invoice: { ...a.invoice, total: a.invoice.total.toString() },
     })),
   }
@@ -214,11 +322,95 @@ async function loadAllocatableInvoices(
   return sortInvoicesForAllocation(rows)
 }
 
-function applicationsFromOpen(amount: Decimal, invoices: AllocatableRow[]) {
-  return allocatePaymentToInvoices(amount, invoices).map((row) => ({
-    invoiceId: row.invoiceId,
-    amount: new Decimal(row.amount),
-  }))
+type ResolvedApplication = {
+  invoiceId: string
+  /** Cash from the payment amount. */
+  cash: Decimal
+  discountAmount: Decimal
+  discountAccountId: string | null
+  /** AR relief stored on SalesApplication (= cash + discount). */
+  amount: Decimal
+}
+
+function applicationsFromOpen(amount: Decimal, invoices: AllocatableRow[]): ResolvedApplication[] {
+  return allocatePaymentToInvoices(amount, invoices).map((row) => {
+    const cash = new Decimal(row.amount)
+    return {
+      invoiceId: row.invoiceId,
+      cash,
+      discountAmount: ZERO,
+      discountAccountId: null,
+      amount: cash,
+    }
+  })
+}
+
+/** Turn form applications into cash + discount rows; drop empty lines. */
+function resolveApplications(
+  rows: PaymentInput['applications'],
+): ResolvedApplication[] {
+  return rows
+    .map((row) => {
+      const cash = new Decimal(row.amount)
+      const discountAmount = new Decimal(row.discountAmount ?? '0')
+      return {
+        invoiceId: row.invoiceId,
+        cash,
+        discountAmount,
+        discountAccountId: discountAmount.greaterThan(0) ? (row.discountAccountId ?? null) : null,
+        amount: cash.plus(discountAmount),
+      }
+    })
+    .filter((row) => row.amount.greaterThan(0))
+}
+
+const DISCOUNT_ACCOUNT_SUBTYPES = new Set([
+  'SALES_DISCOUNTS',
+  'OPERATING_EXPENSE',
+  'OTHER_EXPENSE',
+  'COST_OF_GOODS_SOLD',
+  'DEPRECIATION',
+])
+
+async function assertDiscountAccounts(
+  tx: Tx,
+  ctx: OrgContext,
+  applications: ResolvedApplication[],
+) {
+  for (const application of applications) {
+    if (!application.discountAmount.greaterThan(0)) continue
+    if (!application.discountAccountId) {
+      throw validation('A discount needs an expense or sales-discount account.', {
+        applications: ['Choose a discount account'],
+      })
+    }
+    const account = await tx.ledgerAccount.findFirst({
+      where: { id: application.discountAccountId, orgId: ctx.orgId, isActive: true },
+      select: { id: true, name: true, subtype: true },
+    })
+    if (!account) {
+      throw notFound('Discount account')
+    }
+    if (!DISCOUNT_ACCOUNT_SUBTYPES.has(account.subtype)) {
+      throw validation(
+        `"${account.name}" is not an expense or sales-discount account.`,
+        { applications: ['Choose an expense or sales-discount account'] },
+      )
+    }
+  }
+}
+
+function discountJournalLines(applications: ResolvedApplication[], rate: Decimal) {
+  const byAccount = new Map<string, Decimal>()
+  for (const application of applications) {
+    if (!application.discountAmount.greaterThan(0) || !application.discountAccountId) continue
+    const base = application.discountAmount.times(rate)
+    byAccount.set(
+      application.discountAccountId,
+      (byAccount.get(application.discountAccountId) ?? ZERO).plus(base),
+    )
+  }
+  return [...byAccount.entries()].map(([accountId, amount]) => ({ accountId, amount }))
 }
 
 /**
@@ -374,21 +566,30 @@ export async function create(ctx: OrgContext, input: PaymentInput) {
     }
 
     const amount = new Decimal(input.amount)
-    await assertDuplicateCustomerPayment(tx, ctx, input, amount)
-    let applications = input.applications
-      .map((application) => ({ ...application, amount: new Decimal(application.amount) }))
-      .filter((application) => application.amount.greaterThan(0))
+    if (amount.greaterThan(0)) {
+      await assertDuplicateCustomerPayment(tx, ctx, input, amount)
+    }
+    let applications = resolveApplications(input.applications)
 
     if (applications.length === 0) {
+      if (!amount.greaterThan(0)) {
+        throw validation('Enter cash received, or apply a discount on an invoice.')
+      }
       applications = applicationsFromOpen(amount, await loadAllocatableInvoices(tx, ctx, customer.id))
     }
 
-    const appliedTotal = applications.reduce((sum, a) => sum.plus(a.amount), ZERO)
-    if (appliedTotal.greaterThan(amount)) {
+    await assertDiscountAccounts(tx, ctx, applications)
+
+    const cashApplied = applications.reduce((sum, a) => sum.plus(a.cash), ZERO)
+    const discountTotal = applications.reduce((sum, a) => sum.plus(a.discountAmount), ZERO)
+    if (cashApplied.greaterThan(amount)) {
       throw validation(
-        `You are applying ${toMoneyString(appliedTotal, 2)} of a ${toMoneyString(amount, 2)} payment. ` +
+        `You are applying ${toMoneyString(cashApplied, 2)} of a ${toMoneyString(amount, 2)} payment. ` +
           `Reduce the applied amounts, or increase the payment.`,
       )
+    }
+    if (!amount.greaterThan(0) && !discountTotal.greaterThan(0)) {
+      throw validation('Enter cash received, or apply a discount on an invoice.')
     }
 
     const number = await assignDocumentNumber(tx, ctx.orgId, 'CUSTOMER_PAYMENT', input.number)
@@ -398,7 +599,8 @@ export async function create(ctx: OrgContext, input: PaymentInput) {
     })
     if (clash) throw numberTaken()
 
-    const gate = await approvalService.needsApproval(ctx, 'CUSTOMER_PAYMENT', amount, tx)
+    const approvalAmount = amount.plus(discountTotal)
+    const gate = await approvalService.needsApproval(ctx, 'CUSTOMER_PAYMENT', approvalAmount, tx)
     const holdForApproval = gate.required
 
     const payment = await tx.customerPayment.create({
@@ -432,6 +634,8 @@ export async function create(ctx: OrgContext, input: PaymentInput) {
           paymentId: payment.id,
           invoiceId: application.invoiceId,
           amount: application.amount.toFixed(4),
+          discountAmount: application.discountAmount.toFixed(4),
+          discountAccountId: application.discountAccountId,
         },
       })
     }
@@ -466,7 +670,8 @@ export async function create(ctx: OrgContext, input: PaymentInput) {
         after: {
           number: payment.number,
           amount: amount.toString(),
-          applied: appliedTotal.toString(),
+          applied: cashApplied.plus(discountTotal).toString(),
+          discounts: discountTotal.toString(),
           invoices: applications.length,
           pendingApproval: holdForApproval,
         },
@@ -498,6 +703,8 @@ export async function postPayment(tx: Tx, ctx: OrgContext, id: string) {
         select: {
           invoiceId: true,
           amount: true,
+          discountAmount: true,
+          discountAccountId: true,
           invoice: { select: { currencyCode: true, exchangeRate: true } },
         },
       },
@@ -512,18 +719,32 @@ export async function postPayment(tx: Tx, ctx: OrgContext, id: string) {
     enteredRate: payment.exchangeRate?.toString() ?? 1,
   })
   const foreignAmount = new Decimal(payment.amount.toString())
+  const resolved = payment.applications.map((application) => {
+    const total = new Decimal(application.amount.toString())
+    const discountAmount = new Decimal(application.discountAmount.toString())
+    return {
+      invoiceId: application.invoiceId,
+      cash: total.minus(discountAmount),
+      discountAmount,
+      discountAccountId: application.discountAccountId,
+      amount: total,
+      documentRate: application.invoice.exchangeRate?.toString() ?? 1,
+    }
+  })
   const fx = realisedFxResidual({
     foreignAmount,
     paymentDateRate: payRate,
-    applications: payment.applications.map((application) => ({
-      foreignAmount: application.amount.toString(),
-      documentRate: application.invoice.exchangeRate?.toString() ?? 1,
+    applications: resolved.map((application) => ({
+      foreignAmount: application.cash,
+      documentRate: application.documentRate,
     })),
   })
+  const discounts = discountJournalLines(resolved, payRate)
+  const discountBase = discounts.reduce((sum, row) => sum.plus(row.amount), ZERO)
   const bankBase = fx.bankBase
-  const arBase = fx.controlBase
+  const arBase = fx.controlBase.plus(discountBase)
 
-  const needsFx = !bankBase.equals(arBase)
+  const needsFx = !bankBase.plus(discountBase).equals(arBase)
   const fxAccountId = needsFx
     ? await systemAccountId(tx, ctx.orgId, 'EXCHANGE_GAIN_LOSS')
     : null
@@ -539,6 +760,7 @@ export async function postPayment(tx: Tx, ctx: OrgContext, id: string) {
       amount: bankBase,
       arAmount: arBase,
       fxAccountId,
+      discounts,
       depositAccountId: payment.depositAccountId,
       receivableAccountId: await systemAccountId(tx, ctx.orgId, 'ACCOUNTS_RECEIVABLE'),
       memo: payment.memo,
@@ -582,7 +804,14 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
         depositAccountId: true,
         customerId: true,
         deletedAt: true,
-        applications: { select: { id: true, invoiceId: true } },
+        applications: {
+          select: {
+            id: true,
+            invoiceId: true,
+            discountAmount: true,
+            discountAccountId: true,
+          },
+        },
       },
     })
     if (!existing || existing.deletedAt) throw notFound('Payment')
@@ -609,15 +838,16 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
     }
 
     const amount = new Decimal(input.amount)
-    await assertDuplicateCustomerPayment(tx, ctx, input, amount, id)
-    let applications = input.applications
-      .map((application) => ({ ...application, amount: new Decimal(application.amount) }))
-      .filter((application) => application.amount.greaterThan(0))
+    if (amount.greaterThan(0)) {
+      await assertDuplicateCustomerPayment(tx, ctx, input, amount, id)
+    }
+    let applications = resolveApplications(input.applications)
 
-    let appliedTotal = applications.reduce((sum, a) => sum.plus(a.amount), ZERO)
-    if (appliedTotal.greaterThan(amount)) {
+    let cashApplied = applications.reduce((sum, a) => sum.plus(a.cash), ZERO)
+    let discountTotal = applications.reduce((sum, a) => sum.plus(a.discountAmount), ZERO)
+    if (cashApplied.greaterThan(amount)) {
       throw validation(
-        `You are applying ${toMoneyString(appliedTotal, 2)} of a ${toMoneyString(amount, 2)} payment. ` +
+        `You are applying ${toMoneyString(cashApplied, 2)} of a ${toMoneyString(amount, 2)} payment. ` +
           `Reduce the applied amounts, or increase the payment.`,
       )
     }
@@ -626,7 +856,17 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
     const depositChanged = deposit.id !== existing.depositAccountId
     const customerChanged = customer.id !== existing.customerId
     const dateChanged = toCalendarDate(existing.date) !== input.date
-    const ledgerChanged = amountChanged || depositChanged || customerChanged || dateChanged
+    const existingDiscountSig = existing.applications
+      .map((row) => `${row.invoiceId}:${row.discountAmount.toString()}:${row.discountAccountId ?? ''}`)
+      .sort()
+      .join('|')
+    const nextDiscountSig = applications
+      .map((row) => `${row.invoiceId}:${row.discountAmount.toString()}:${row.discountAccountId ?? ''}`)
+      .sort()
+      .join('|')
+    const discountChanged = existingDiscountSig !== nextDiscountSig
+    const ledgerChanged =
+      amountChanged || depositChanged || customerChanged || dateChanged || discountChanged
 
     if (ledgerChanged) {
       const bankedOn = await tx.depositLine.findFirst({
@@ -635,7 +875,7 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
       })
       if (bankedOn) {
         throw precondition(
-          `${existing.number} is already on a bank deposit. Remove it from the deposit before changing the amount, customer, date, or deposit account.`,
+          `${existing.number} is already on a bank deposit. Remove it from the deposit before changing the amount, customer, date, discount, or deposit account.`,
         )
       }
     }
@@ -647,9 +887,15 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
     }
 
     if (applications.length === 0) {
+      if (!amount.greaterThan(0)) {
+        throw validation('Enter cash received, or apply a discount on an invoice.')
+      }
       applications = applicationsFromOpen(amount, await loadAllocatableInvoices(tx, ctx, customer.id))
-      appliedTotal = applications.reduce((sum, a) => sum.plus(a.amount), ZERO)
+      cashApplied = applications.reduce((sum, a) => sum.plus(a.cash), ZERO)
+      discountTotal = applications.reduce((sum, a) => sum.plus(a.discountAmount), ZERO)
     }
+
+    await assertDiscountAccounts(tx, ctx, applications)
 
     if (ledgerChanged && existing.journalId) {
       await reverseJournal(tx, ctx, existing.journalId, {
@@ -666,6 +912,7 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
 
     let journalId = existing.journalId
     if (ledgerChanged) {
+      const discounts = discountJournalLines(applications, new Decimal(1))
       const journal = await postJournal(
         tx,
         ctx,
@@ -675,6 +922,7 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
           paymentId: id,
           customerId: customer.id,
           amount,
+          discounts,
           depositAccountId: deposit.id,
           receivableAccountId: await systemAccountId(tx, ctx.orgId, 'ACCOUNTS_RECEIVABLE'),
           memo: input.memo,
@@ -707,6 +955,8 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
           paymentId: id,
           invoiceId: application.invoiceId,
           amount: application.amount.toFixed(4),
+          discountAmount: application.discountAmount.toFixed(4),
+          discountAccountId: application.discountAccountId,
         },
       })
       await refreshStatus(tx, application.invoiceId)
@@ -726,7 +976,8 @@ export async function update(ctx: OrgContext, id: string, input: PaymentInput) {
         after: {
           number,
           amount: amount.toString(),
-          applied: appliedTotal.toString(),
+          applied: cashApplied.plus(discountTotal).toString(),
+          discounts: discountTotal.toString(),
           invoices: applications.length,
         },
       },

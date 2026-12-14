@@ -2,7 +2,8 @@
 
 import { z } from 'zod'
 
-import { cuid } from '@/lib/validation/common'
+import { action } from '@/server/action'
+import { calendarDate, cuid, optionalText } from '@/lib/validation/common'
 import { requireOrgContext } from '@/server/auth/context'
 import * as paymentService from '@/server/services/payment.service'
 
@@ -30,3 +31,23 @@ export async function openInvoicesForCustomer(customerId: string) {
     overdue: invoice.overdue,
   }))
 }
+
+const paymentSearch = z.object({
+  number: optionalText(60),
+  date: z.union([calendarDate, z.literal('')]).optional(),
+  amount: optionalText(40),
+  amountOp: z.enum(['eq', 'gt', 'lt', 'gte', 'lte']).optional(),
+})
+
+/** QuickBooks-style Find from the Receive Payment toolbar. */
+export const findPayments = action
+  .requires('payment:read')
+  .input(paymentSearch)
+  .handler((ctx, input) =>
+    paymentService.find(ctx, {
+      number: input.number ?? undefined,
+      date: input.date || undefined,
+      amount: input.amount ?? undefined,
+      amountOp: input.amountOp,
+    }),
+  )

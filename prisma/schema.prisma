@@ -117,6 +117,8 @@ enum ApprovalEntityType {
   PAYROLL
   /// Hard-gate period close with an optional second approver (Wave D).
   ACCOUNTING_PERIOD
+  /// Accounting budget submit → approve (company FP&A workflow).
+  BUDGET
 }
 
 enum ApprovalRequestStatus {
@@ -842,6 +844,8 @@ model Organization {
   companyAgreements   CompanyAgreement[]
   companyRentPayments CompanyRentPayment[]
   budgets             Budget[]
+  budgetDrivers       BudgetDriver[]
+  budgetCapexItems    BudgetCapexItem[]
   fixedAssetCategories FixedAssetCategory[]
   fixedAssets          FixedAsset[]
   fixedAssetDeps       FixedAssetDepreciation[]
@@ -1568,6 +1572,7 @@ model LedgerAccount {
   salesLines        SalesDocumentLine[]    @relation("SalesLineIncome")
   salesDeposits     SalesDocument[]        @relation("SalesDepositAccount")
   paymentDeposits   CustomerPayment[]      @relation("PaymentDepositAccount")
+  paymentDiscounts  SalesApplication[]     @relation("PaymentDiscountAccount")
   purchaseLines     PurchaseDocumentLine[] @relation("PurchaseLineExpense")
   purchasePayments  PurchaseDocument[]     @relation("PurchasePaymentAccount")
   billPaymentSource BillPayment[]          @relation("BillPaymentAccount")
@@ -1588,6 +1593,8 @@ model LedgerAccount {
   posOrderDeposits  PosOrder[]            @relation("PosOrderDeposit")
   posCashMoveCounterparties PosCashMovement[] @relation("PosCashMoveCounterparty")
   budgetLines               BudgetLine[]
+  budgetDrivers             BudgetDriver[]
+  budgetCapexItems          BudgetCapexItem[]
   employeeWageExpense       Employee[]    @relation("EmployeeWageExpense")
   employeeWagePayable       Employee[]    @relation("EmployeeWagePayable")
   employeePayAccount        Employee[]    @relation("EmployeePayAccount")
@@ -1930,6 +1937,8 @@ model TrackingCategory {
   itemLots          ItemLot[]
   budgets           Budget[]
   budgetLines       BudgetLine[]
+  budgetDrivers     BudgetDriver[]
+  budgetCapexItems  BudgetCapexItem[]
 
   @@unique([orgId, name])
   /// Target for the composite foreign keys that keep a class inside its company.
@@ -2080,6 +2089,11 @@ model Customer {
   /// Target for the tenancy-carrying composite foreign key on journal_lines (R9).
   @@unique([id, orgId])
   @@index([orgId, isActive, displayName])
+  /// Picker / register search: phone, mobile, email, company.
+  @@index([orgId, phone])
+  @@index([orgId, mobile])
+  @@index([orgId, email])
+  @@index([orgId, companyName])
   @@index([priceListId])
   @@map("customers")
 }
@@ -2231,6 +2245,10 @@ model Vendor {
   /// Target for the tenancy-carrying composite foreign key on journal_lines (R9).
   @@unique([id, orgId])
   @@index([orgId, isActive, displayName])
+  /// Vendor picker search by contact fields.
+  @@index([orgId, phone])
+  @@index([orgId, mobile])
+  @@index([orgId, email])
   @@map("vendors")
 }
 
@@ -2382,6 +2400,9 @@ model Item {
   @@unique([orgId, sku])
   @@unique([orgId, barcode])
   @@index([orgId, isActive, name])
+  /// Active-product lists sorted / filtered by SKU or barcode (till + catalog).
+  @@index([orgId, isActive, sku])
+  @@index([orgId, isActive, barcode])
   @@index([orgId, type])
   @@index([orgId, deletedAt])
   @@index([orgId, storeId])
@@ -3240,6 +3261,9 @@ model SalesDocument {
   deletedById  String?
   deleteReason String?
 
+  /// Client UUID from the offline Dexie queue — idempotent sync (null = online create).
+  clientDocumentId String?
+
   createdById String?
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
@@ -3273,8 +3297,14 @@ model SalesDocument {
   signRequests  SignRequest[]
 
   @@unique([orgId, type, number])
+  @@unique([orgId, clientDocumentId])
   @@unique([id, orgId])
   @@index([orgId, type, status, date(sort: Desc)])
+  /// Date-range registers without a status filter (status mid-key skips the row).
+  @@index([orgId, type, date(sort: Desc)])
+  /// Overdue / collections: open docs by due or promised date.
+  @@index([orgId, type, status, dueDate])
+  @@index([orgId, type, status, promisedDate])
   @@index([orgId, customerId, date(sort: Desc)])
   @@index([orgId, projectId, date(sort: Desc)])
   @@index([orgId, dueDate])
@@ -3403,6 +3433,7 @@ model CustomerPayment {
   @@unique([orgId, number])
   @@unique([id, orgId])
   @@index([orgId, customerId, date(sort: Desc)])
+  @@index([orgId, date(sort: Desc)])
   @@index([orgId, status])
   @@index([orgId, deletedAt])
   @@map("customer_payments")
@@ -3424,13 +3455,20 @@ model SalesApplication {
   creditDocumentId String?
 
   invoiceId String
+  /// Cash applied plus any payment discount on this invoice (AR relief).
   amount    Decimal @db.Decimal(19, 4)
+
+  /// Portion of `amount` written off to a discount / expense account (QuickBooks-style).
+  /// Cash applied is `amount - discountAmount`. Only set on payment applications.
+  discountAmount    Decimal @default(0) @db.Decimal(19, 4)
+  discountAccountId String?
 
   appliedAt DateTime @default(now()) @db.Timestamptz(6)
 
-  payment        CustomerPayment? @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  creditDocument SalesDocument?   @relation("AppliedFromCredit", fields: [creditDocumentId], references: [id], onDelete: Cascade)
-  invoice        SalesDocument    @relation("AppliedToInvoice", fields: [invoiceId], references: [id], onDelete: Restrict)
+  payment         CustomerPayment? @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  creditDocument  SalesDocument?   @relation("AppliedFromCredit", fields: [creditDocumentId], references: [id], onDelete: Cascade)
+  invoice         SalesDocument    @relation("AppliedToInvoice", fields: [invoiceId], references: [id], onDelete: Restrict)
+  discountAccount LedgerAccount?   @relation("PaymentDiscountAccount", fields: [discountAccountId], references: [id], onDelete: Restrict)
 
   @@unique([paymentId, invoiceId])
   @@unique([creditDocumentId, invoiceId])
@@ -3562,6 +3600,8 @@ model PurchaseDocument {
   @@unique([orgId, type, number])
   @@unique([id, orgId])
   @@index([orgId, type, status, date(sort: Desc)])
+  @@index([orgId, type, date(sort: Desc)])
+  @@index([orgId, type, status, dueDate])
   @@index([orgId, vendorId, date(sort: Desc)])
   @@index([orgId, projectId, date(sort: Desc)])
   @@index([orgId, offsetCustomerId, date(sort: Desc)])
@@ -5658,8 +5698,15 @@ model EndOfService {
 /// Named budget covering a date range (QBD-style Budget vs Actual).
 enum BudgetStatus {
   DRAFT
+  SUBMITTED
   APPROVED
   SUPERSEDED
+}
+
+/// Baseline target vs rolling outlook.
+enum BudgetKind {
+  BUDGET
+  FORECAST
 }
 
 model Budget {
@@ -5672,6 +5719,16 @@ model Budget {
   notes     String?
   /// NGO: optional fund / programme class this grant budget belongs to.
   trackingCategoryId String?
+
+  kind    BudgetKind @default(BUDGET)
+  /// Forecast snapshot date (when this outlook was built).
+  asOfDate DateTime? @db.Date
+  /// Optional opening cash for derived cash-plan months.
+  openingCash Decimal? @db.Decimal(19, 4)
+  /// Last HR wage import mapping.
+  hrBudgetId             String?
+  wageAccountId          String?
+  wageTrackingCategoryId String?
 
   status      BudgetStatus @default(DRAFT)
   version     Int          @default(1)
@@ -5688,9 +5745,12 @@ model Budget {
   supersedes       Budget?           @relation("BudgetRevisions", fields: [supersedesId], references: [id], onDelete: SetNull)
   revisions        Budget[]          @relation("BudgetRevisions")
   lines            BudgetLine[]
+  drivers          BudgetDriver[]
+  capexItems       BudgetCapexItem[]
 
   @@index([orgId, startDate, endDate])
   @@index([orgId, status])
+  @@index([orgId, kind, status])
   @@index([trackingCategoryId])
   @@index([supersedesId])
   @@map("budgets")
@@ -5718,6 +5778,60 @@ model BudgetLine {
   @@index([budgetId, accountId, month])
   @@index([trackingCategoryId])
   @@map("budget_lines")
+}
+
+/// Driver-based planning: qty × rate writes the matching BudgetLine amount.
+model BudgetDriver {
+  id        String @id @default(cuid())
+  orgId     String
+  budgetId  String
+  accountId String
+
+  month              Int     @db.SmallInt
+  trackingCategoryId String?
+  qty                Decimal @db.Decimal(19, 4)
+  rate               Decimal @db.Decimal(19, 4)
+  /// Currently only QTY_X_RATE.
+  formulaKey String @default("QTY_X_RATE")
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  organization     Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  budget           Budget            @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  account          LedgerAccount     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  trackingCategory TrackingCategory? @relation(fields: [trackingCategoryId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, budgetId])
+  @@index([budgetId, accountId, month])
+  @@index([trackingCategoryId])
+  @@map("budget_drivers")
+}
+
+/// Named capital spend that also lands on an ASSET BudgetLine.
+model BudgetCapexItem {
+  id        String @id @default(cuid())
+  orgId     String
+  budgetId  String
+  accountId String
+
+  name               String
+  month              Int     @db.SmallInt
+  amount             Decimal @db.Decimal(19, 4)
+  trackingCategoryId String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  organization     Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  budget           Budget            @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  account          LedgerAccount     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  trackingCategory TrackingCategory? @relation(fields: [trackingCategoryId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, budgetId])
+  @@index([budgetId, month])
+  @@index([trackingCategoryId])
+  @@map("budget_capex_items")
 }
 
 /// When a bank description contains this text, suggest this payee and category.

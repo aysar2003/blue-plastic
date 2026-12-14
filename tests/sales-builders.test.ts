@@ -375,6 +375,38 @@ describe('customer payment', () => {
   it('carries the customer on the receivables line', () => {
     expect(journal.lines.find((l) => l.accountId === 'acct-ar')?.customerId).toBe('cust-1')
   })
+
+  it('posts a zero-cash discount to the expense account and clears AR', () => {
+    const discounted = buildCustomerPaymentJournal({
+      date: '2026-04-01',
+      number: 'PMT-00002',
+      paymentId: 'pay-2',
+      customerId: 'cust-1',
+      amount: '0',
+      depositAccountId: 'acct-bank',
+      receivableAccountId: 'acct-ar',
+      discounts: [{ accountId: 'acct-discount', amount: '50' }],
+    })
+    expect(discounted.lines.find((l) => l.accountId === 'acct-bank')).toBeUndefined()
+    expect(discounted.lines.find((l) => l.accountId === 'acct-discount')?.debit?.toString()).toBe('50')
+    expect(discounted.lines.find((l) => l.accountId === 'acct-ar')?.credit?.toString()).toBe('50')
+  })
+
+  it('splits cash and discount across bank, expense, and AR', () => {
+    const mixed = buildCustomerPaymentJournal({
+      date: '2026-04-01',
+      number: 'PMT-00003',
+      paymentId: 'pay-3',
+      customerId: 'cust-1',
+      amount: '100',
+      depositAccountId: 'acct-bank',
+      receivableAccountId: 'acct-ar',
+      discounts: [{ accountId: 'acct-discount', amount: '25' }],
+    })
+    expect(mixed.lines.find((l) => l.accountId === 'acct-bank')?.debit?.toString()).toBe('100')
+    expect(mixed.lines.find((l) => l.accountId === 'acct-discount')?.debit?.toString()).toBe('25')
+    expect(mixed.lines.find((l) => l.accountId === 'acct-ar')?.credit?.toString()).toBe('125')
+  })
 })
 
 describe('income grouping', () => {

@@ -262,14 +262,16 @@ function refundDepositLines(input: SalesJournalInput) {
 }
 
 /**
- * Customer payment: cash in, receivable down.
+ * Customer payment: cash in, receivable down — with optional payment discounts.
  *
- *   Dr Bank / Undeposited Funds   amount
- *     Cr Accounts Receivable        amount   (carrying the customer)
+ *   Dr Bank / Undeposited Funds   cash          (omitted when cash is 0)
+ *   Dr Discount / expense         discounts     (QuickBooks Discount Account)
+ *     Cr Accounts Receivable        cash + discounts   (carrying the customer)
  *
- * Note what is *not* here: nothing touches income. The revenue was recognised
- * when the invoice was raised; this only moves what the customer owes into the
- * bank. Recognising it again here is the classic double-count.
+ * Note what is *not* here: nothing touches income for the cash leg. The revenue
+ * was recognised when the invoice was raised; cash only moves what the customer
+ * owes into the bank. Discounts are the exception — they write the balance off
+ * to the chosen expense / sales-discount account.
  */
 export function buildCustomerPaymentJournal(input: {
   date: CalendarDate
@@ -281,31 +283,46 @@ export function buildCustomerPaymentJournal(input: {
   depositAccountId: string
   receivableAccountId: string
   memo?: string | null
-  /** AR credit in base. Defaults to `amount`. Differs when settling foreign invoices at a new rate. */
+  /** AR credit in base. Defaults to cash + discounts. */
   arAmount?: Decimal.Value
   fxAccountId?: string | null
   currencyCode?: string | null
   exchangeRate?: Decimal.Value | null
+  /** Payment discounts grouped by account (base currency). */
+  discounts?: { accountId: string; amount: Decimal.Value }[]
 }): DraftJournal {
   const bank = new Decimal(input.amount)
-  const ar = new Decimal(input.arAmount ?? input.amount)
-  const diff = bank.minus(ar)
-  const lines: DraftLine[] = [
-    {
+  const discountLines = (input.discounts ?? [])
+    .map((row) => ({ accountId: row.accountId, amount: new Decimal(row.amount) }))
+    .filter((row) => row.amount.greaterThan(0))
+  const discountTotal = discountLines.reduce((sum, row) => sum.plus(row.amount), new Decimal(0))
+  const ar = new Decimal(input.arAmount ?? bank.plus(discountTotal))
+  // FX residual is cash vs AR carrying for the cash leg; discounts sit outside that.
+  const diff = bank.plus(discountTotal).minus(ar)
+  const lines: DraftLine[] = []
+  if (bank.greaterThan(0)) {
+    lines.push({
       accountId: input.depositAccountId,
       debit: bank,
       description: `Payment ${input.number}`,
-    },
-    {
-      accountId: input.receivableAccountId,
-      credit: ar,
-      customerId: input.customerId,
-      description: `Payment ${input.number}`,
-    },
-  ]
+    })
+  }
+  for (const row of discountLines) {
+    lines.push({
+      accountId: row.accountId,
+      debit: row.amount,
+      description: `Discount · payment ${input.number}`,
+    })
+  }
+  lines.push({
+    accountId: input.receivableAccountId,
+    credit: ar,
+    customerId: input.customerId,
+    description: `Payment ${input.number}`,
+  })
   if (!diff.isZero() && input.fxAccountId) {
     if (diff.isPositive()) {
-      // More cash than AR cleared → realised FX gain (credit income).
+      // More cash+discount than AR cleared → realised FX gain (credit income).
       lines.push({
         accountId: input.fxAccountId,
         credit: diff,

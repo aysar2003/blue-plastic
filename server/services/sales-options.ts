@@ -13,10 +13,19 @@ import { db, type Tx } from '@/server/db'
 import { selectableAccounts } from '@/server/services/account.service'
 import { listForPicker as listProjects } from '@/server/services/project.service'
 
-/** First page of the picker on form open — the rest arrives via search. */
-export const FORM_PICKER_BOOTSTRAP = 100
+/**
+ * First page of the picker on form open — the rest arrives via search.
+ * Large enough for typical trading houses (thousands of customers) so the
+ * open list is usable without typing; search still covers anything beyond.
+ */
+export const FORM_PICKER_BOOTSTRAP = 5000
 /** Remote search page size while typing in a picker. */
-export const FORM_PICKER_SEARCH = 40
+export const FORM_PICKER_SEARCH = 500
+/**
+ * Client catalog cache size (TanStack Query). Large enough for QuickBooks-like
+ * local search on typical SOMERP companies; remote search still fills gaps.
+ */
+export const FORM_CATALOG_CACHE = 5000
 
 const CUSTOMER_FORM_SELECT = {
   id: true,
@@ -162,7 +171,7 @@ const cachedFormOptions = cache(
   (orgId: string, enableTax: boolean, includeOnHand: boolean, canReadProjects: boolean) =>
     unstable_cache(
       () => queryFormOptions(orgId, enableTax, includeOnHand, canReadProjects),
-      ['sales-form-options-v6', orgId, String(enableTax), String(includeOnHand), String(canReadProjects)],
+      ['sales-form-options-v7', orgId, String(enableTax), String(includeOnHand), String(canReadProjects)],
       { revalidate: 60 },
     )(),
 )
@@ -234,9 +243,43 @@ async function queryFormOptions(
       prefer: ['BANK', 'UNDEPOSITED_FUNDS', 'CREDIT_CARD', 'OTHER_CURRENT_ASSET'],
       showBalance: false,
     }),
+    /** Expense / sales-discount accounts for Receive Payment → Discount and Credits. */
+    discountAccounts: accountOptions(chart, {
+      prefer: ['SALES_DISCOUNTS', 'OPERATING_EXPENSE', 'OTHER_EXPENSE', 'COST_OF_GOODS_SOLD'],
+      preferTypes: ['EXPENSE', 'COGS', 'REVENUE'],
+      showBalance: false,
+    }),
     terms,
     projects,
   }
+}
+
+/**
+ * Full active customer list for the client catalog cache (instant invoice search).
+ * Shape matches picker bootstrap / `searchFormCustomers`.
+ */
+export async function loadCustomerCatalog(ctx: OrgContext) {
+  const rows = await db.customer.findMany({
+    where: { orgId: ctx.orgId, isActive: true },
+    select: CUSTOMER_FORM_SELECT,
+    orderBy: { displayName: 'asc' },
+    take: FORM_CATALOG_CACHE,
+  })
+  return rows.map((row) => presentCustomer(row))
+}
+
+/**
+ * Full active item catalogue for the client cache. On-hand is left null here —
+ * shelf quantities come from `storeService.quantities` / inventory snapshot.
+ */
+export async function loadItemCatalog(ctx: OrgContext) {
+  const rows = await db.item.findMany({
+    where: { orgId: ctx.orgId, isActive: true },
+    select: ITEM_FORM_SELECT,
+    orderBy: { name: 'asc' },
+    take: FORM_CATALOG_CACHE,
+  })
+  return rows.map((row) => presentItem(row, ctx.features.enableTax, false, new Map()))
 }
 
 /** Remote customer hits for the sales document picker (same shape as bootstrap). */
